@@ -1,0 +1,75 @@
+name: Fuzzing — Decoders (cargo-fuzz & JS codecs)
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: "Durée de fuzzing par cible Rust (en secondes)"
+        required: false
+        default: "120"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz-rust-decoders:
+    name: Fuzz Rust RAW/CR3 Decoders (Linux nightly)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install Ubuntu WebKitGTK 4.1 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Setup Rust nightly
+        uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly (23/11/2026)
+        with:
+          toolchain: nightly
+
+      - name: Create placeholder dist/ for tauri-build
+        run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+
+      - name: Fuzz parse_dng_or_tiff_bytes
+        working-directory: src-tauri
+        env:
+          DURATION_INPUT: ${{ inputs.duration_seconds }}
+        run: |
+          DURATION="$DURATION_INPUT"
+          if ! [[ "$DURATION" =~ ^[0-9]+$ ]]; then DURATION=120; fi
+          cargo +nightly fuzz run fuzz_dng -- -max_total_time="$DURATION"
+
+      - name: Fuzz parse_cr3_bytes
+        working-directory: src-tauri
+        env:
+          DURATION_INPUT: ${{ inputs.duration_seconds }}
+        run: |
+          DURATION="$DURATION_INPUT"
+          if ! [[ "$DURATION" =~ ^[0-9]+$ ]]; then DURATION=120; fi
+          cargo +nightly fuzz run fuzz_cr3 -- -max_total_time="$DURATION"
+
+  fuzz-js-codecs:
+    name: Fuzz JS Codecs (truncated & malformed corpus)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+
+      - name: Run JS codec fuzzing corpus
+        run: node scripts/fuzz-codecs.mjs

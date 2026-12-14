@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+/* Kaona Inter — variable Inter font matching Kaona Player & Kaona Capture (weights 100..900) */
+@font-face {
+  font-family: "Kaona Inter";
+  src: url("./assets/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Kaona Inter";
+  src: url("./assets/fonts/inter-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --k-bg: #06040c;
+  --k-bg-2: #0d081a;
+  --k-fg: #f3f4f8;
+  --k-accent: #bdabe8;
+  --k-accent-soft: #e6dbff;
+  --k-surface: #120b22;
+  --k-surface-2: #1a122e;
+  --k-scroll: rgba(189, 171, 232, 0.28);
+  --k-scroll-hover: rgba(189, 171, 232, 0.5);
+  --k-font: "Kaona Inter", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --k-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+html[data-theme="oled"] {
+  --k-bg: #000000;
+  --k-bg-2: #060608;
+}
+
+html[data-theme="warm"] {
+  --k-bg: #130f0c;
+  --k-bg-2: #1c1612;
+  --k-fg: #f9f3ec;
+}
+
+/* Dans Kaona Frame (onglet Motion) : palette « Graphite » de Frame (src/styles/frame-graphite.css).
+   Gris neutres, accent bleu Marianne éclairci, rayons plus sobres. Le studio seul garde ses couleurs. */
+html[data-kaona-embed="frame"] {
+  --k-bg: #0d0e11;
+  --k-bg-2: #121317;
+  --k-fg: #ececf0;
+  --k-accent: #93a6ff;
+  --k-accent-soft: #c9d3ff;
+  --k-surface: #121317;
+  --k-surface-2: #1c1d23;
+  --k-scroll: rgba(255, 255, 255, 0.14);
+  --k-scroll-hover: rgba(255, 255, 255, 0.24);
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+}
+
+html,
+body {
+  font-family: var(--k-font);
+  background-color: var(--k-bg);
+  color: var(--k-fg);
+}
+
+/* Unified Kaona Suite Wordmark (Kaona Player & Kaona Capture standard) */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--k-font);
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: var(--k-fg);
+  white-space: nowrap;
+}
+.brand__dot {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: block;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.brand__name {
+  white-space: nowrap;
+}
+.brand__light {
+  font-weight: 300;
+  opacity: 0.9;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--k-scroll) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--k-scroll);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--k-scroll-hover);
+}
+
+/* Dans Kaona Frame : le logo du studio s'efface, Frame porte déjà son nom et son icône. */
+html[data-kaona-embed="frame"] .brand img,
+html[data-kaona-embed="frame"] .brand__dot {
+  display: none;
+}
+
+/* Kaona Kit 1.3.0 : les transitions et animations du studio s'arrêtent aussi dans les
+   quatre modes de garde-fou ; `kaona-calm`, `kaona-lite` et `data-perf` sont recopiés depuis Frame
+   (kaonaKit.js, mirrorParentGuards). Rien dans le studio n'attend `transitionend` ni `animationend`. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+html.kaona-calm *, html.kaona-calm *::before, html.kaona-calm *::after,
+html.kaona-lite *, html.kaona-lite *::before, html.kaona-lite *::after,
+html[data-perf="low"] *, html[data-perf="low"] *::before, html[data-perf="low"] *::after {
+    transition: none !important;
+    animation: none !important;
+}
+/* Vue Nodes : comme sous prefers-reduced-motion (NodeGraphOverlay.js), le trait qui court sur les câbles
+   disparaît au lieu de rester figé. */
+html.kaona-calm .kng-cable .pulse, html.kaona-calm .kng-cable .pulse-glow,
+html.kaona-lite .kng-cable .pulse, html.kaona-lite .kng-cable .pulse-glow,
+html[data-perf="low"] .kng-cable .pulse, html[data-perf="low"] .kng-cable .pulse-glow {
+    opacity: 0;
+}
+
+/* Kit 1.3.0 confirm : sur le bouton Exporter du studio (fond clair à l'accent), le remplissage de la
+   progression est un voile sombre, sinon il ne se voit pas. */
+[data-kaona-export] {
+    --kconfirm-fill: rgba(0, 0, 0, 0.28);
+    --kconfirm-shine: rgba(255, 255, 255, 0.45);
+}

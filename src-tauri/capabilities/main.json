@@ -1,0 +1,101 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Fenêtre principale de Kaona Frame : commandes de l'application (chemins contrôlés côté Rust par AllowedRoots), ouverture de liens et réseau limité aux hôtes Kaona. Les hôtes confirmés par l'utilisateur (Immich, URL Kaona ID personnalisée) sont ajoutés à l'exécution. Aucune permission SQL ni dialogue côté frontend.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "core:window:allow-start-dragging",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://kaona-api.lucasmoreau.fr/*"
+        },
+        {
+          "url": "https://kaona.lucasmoreau.fr/id/approve*"
+        }
+      ]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://kaona-api.lucasmoreau.fr/*"
+        },
+        {
+          "url": "https://os.lucasmoreau.fr/*"
+        }
+      ]
+    },
+    "allow-platform-info",
+    "allow-get-system-locale",
+    "allow-window-minimize",
+    "allow-window-toggle-maximize",
+    "allow-window-is-maximized",
+    "allow-window-close",
+    "allow-window-start-dragging",
+    "allow-get-launch-at-startup",
+    "allow-set-launch-at-startup",
+    "allow-get-window-behavior",
+    "allow-set-window-behavior",
+    "allow-set-tray-labels",
+    "allow-open-second-display-window",
+    "allow-close-second-display-window",
+    "allow-scan-paths",
+    "allow-detect-default-photo-folders",
+    "allow-watch-folders",
+    "allow-take-pending-open-files",
+    "allow-read-text-file",
+    "allow-read-binary-file",
+    "allow-delete-source-file",
+    "allow-list-recent-psd-files",
+    "allow-list-system-fonts",
+    "allow-export-kaona-shared-lut",
+    "allow-list-kaona-shared-luts",
+    "allow-save-text-file",
+    "allow-write-xmp-sidecar",
+    "allow-write-binary-file-atomic",
+    "allow-write-text-file-atomic",
+    "allow-detect-removable-dcim-volumes",
+    "allow-transfer-import-files",
+    "allow-download-and-launch-update",
+    "allow-save-binary-export",
+    "allow-save-video-export",
+    "allow-write-binary-file-raw",
+    "allow-reveal-in-file-manager",
+    "allow-convert-dng-1-4",
+    "allow-import-lrcat-catalog",
+    "allow-export-kaona-create-bundle",
+    "allow-list-kaona-create-bundles",
+    "allow-develop-raw-sensor-rgba16f",
+    "allow-inspect-raw-sensor-info",
+    "allow-batch-rename-files-on-disk",
+    "allow-check-and-relink-missing-files",
+    "allow-pick-paths",
+    "allow-take-dropped-paths",
+    "allow-request-path-access",
+    "allow-authorize-network-origin",
+    "allow-set-immich-credentials",
+    "allow-immich-credentials-status",
+    "allow-immich-api",
+    "allow-clear-immich-credentials",
+    "allow-db-execute",
+    "allow-db-select",
+    "allow-secret-get",
+    "allow-secret-set",
+    "allow-secret-delete"
+  ]
+}

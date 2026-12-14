@@ -1,0 +1,1582 @@
+/* ==========================================================================
+   Kaona Frame v2.4 — Design « Graphite »
+   Couche finale chargée après darkroom.css : gris neutres, bleu Marianne (#1C349E éclairci
+   pour l'écran sombre), boutons pleins sans dégradé ni lueur, rayons 6 px, icônes SVG au trait.
+   Les règles historiques de darkroom.css posent beaucoup de `!important` : on les reprend ici
+   avec un sélecteur `:root …` (spécificité supérieure) et `!important` sur les mêmes propriétés.
+   Jamais de `!important` sur height / padding / width : les styles en ligne restent maîtres.
+   ========================================================================== */
+
+/* --- 1. Tokens --------------------------------------------------------- */
+:root,
+html[data-theme] {
+  /* Surfaces (du plus profond au plus élevé) */
+  --g-bg: #0d0e11;
+  --g-surface-1: #121317;
+  --g-surface-2: #16171c;
+  --g-surface-3: #1c1d23;
+  --g-surface-4: #24262d;
+  --g-field: #0f1014;
+  --g-line: rgba(255, 255, 255, 0.07);
+  --g-line-strong: rgba(255, 255, 255, 0.11);
+  --g-line-input: rgba(255, 255, 255, 0.1);
+
+  /* Texte */
+  --g-text: #ececf0;
+  --g-text-2: #a3a6b0;
+  --g-text-3: #6e717c;
+
+  /* Accent (défaut : bleu Marianne) */
+  --g-primary: #3451d1;
+  --g-primary-hover: #3d5be0;
+  --g-primary-border: #4664e8;
+  --g-on-primary: #ffffff;
+  --g-accent-text: #93a6ff;
+  --g-focus: #6f86ff;
+
+  --g-danger: #f07178;
+  --g-success: #4ade80;
+  --g-warning: #f5b84a;
+
+  /* Forme */
+  --g-r-sm: 4px;
+  --g-r: 6px;
+  --g-r-lg: 8px;
+  --g-r-xl: 12px;
+  --g-h: 28px;
+  --g-h-sm: 24px;
+  --g-fs: 12px;
+  --g-fs-sm: 11px;
+  --g-ease: cubic-bezier(0.2, 0, 0, 1);
+  --g-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --g-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  /* Chiffres : Inter à chasse fixe plutôt qu'une police « code » */
+  --font-mono: var(--k-font);
+
+  /* Raccord avec les tokens historiques */
+  --k-bg: var(--g-bg);
+  --k-accent: var(--g-accent-text);
+  --k-accent-hover: #b0beff;
+  --k-accent-rgb: 111, 134, 255;
+  --k-accent-2-rgb: 111, 134, 255;
+
+  --lrc-bg-outer: var(--g-bg);
+  --lrc-bg-topbar: var(--g-bg);
+  --lrc-bg-panel: var(--g-surface-1);
+  --lrc-bg-panel-well: var(--g-field);
+  --lrc-bg-panel-header: transparent;
+  --lrc-bg-panel-header-hover: rgba(255, 255, 255, 0.03);
+  --lrc-bg-toolbar: var(--g-surface-1);
+  --lrc-bg-filmstrip: var(--g-bg);
+  --lrc-matte-dark: #0b0c0e;
+  --lrc-cell-bg: rgba(255, 255, 255, 0.03);
+  --lrc-cell-hover: rgba(255, 255, 255, 0.06);
+  --lrc-cell-selected: rgba(var(--k-accent-rgb), 0.12);
+  --lrc-cell-active: rgba(var(--k-accent-rgb), 0.2);
+  --lrc-border-dark: var(--g-line);
+  --lrc-border-mid: var(--g-line);
+  --lrc-border-light: var(--g-line-strong);
+  --lrc-border-input: var(--g-line-input);
+  --lrc-text-bright: #f6f6f9;
+  --lrc-text-primary: var(--g-text);
+  --lrc-text-secondary: var(--g-text-2);
+  --lrc-text-muted: var(--g-text-3);
+  --lrc-danger: var(--g-danger);
+  --lrc-success: var(--g-success);
+
+  --bg-deep: var(--g-bg);
+  --bg-canvas: var(--g-bg);
+  --bg-panel: var(--g-surface-1);
+  --bg-panel-header: transparent;
+  --bg-elevated: var(--g-surface-3);
+  --bg-hover: var(--g-surface-4);
+  --border-dark: var(--g-line);
+  --border-subtle: var(--g-line);
+  --border-strong: var(--g-line-strong);
+  --text-primary: var(--g-text);
+  --text-secondary: var(--g-text-2);
+  --text-muted: var(--g-text-3);
+  --danger: var(--g-danger);
+  --success: var(--g-success);
+
+  --k-slider-track: #2b2d34;
+  --k-slider-fill: rgba(var(--k-accent-rgb), 0.85);
+
+  --k-btn-transition: background-color 0.12s var(--g-ease), border-color 0.12s var(--g-ease), color 0.12s var(--g-ease);
+  --k-accent-glow: none;
+}
+
+/* Variantes d'accent (Paramètres › Thème). Surfaces graphite communes. */
+html[data-theme="gold"] {
+  --g-primary: #d9cd72;
+  --g-primary-hover: #e5da84;
+  --g-primary-border: #e8de92;
+  --g-on-primary: #15140c;
+  --g-accent-text: #e3d885;
+  --g-focus: #e3d885;
+  --k-accent-rgb: 223, 213, 124;
+  --k-accent-2-rgb: 223, 213, 124;
+}
+
+html[data-theme="obsidian"] {
+  --g-bg: #0b0d12;
+  --g-surface-1: #10131a;
+  --g-surface-2: #141822;
+  --g-primary: #2f7fc4;
+  --g-primary-hover: #3a8cd2;
+  --g-primary-border: #4b9ade;
+  --g-accent-text: #8fd3ff;
+  --g-focus: #8fd3ff;
+  --k-accent-rgb: 143, 211, 255;
+  --k-accent-2-rgb: 143, 211, 255;
+}
+
+html[data-theme="violet"] {
+  --g-bg: #0f0d14;
+  --g-surface-1: #15121b;
+  --g-surface-2: #1a1621;
+  --g-primary: #7552d6;
+  --g-primary-hover: #805ee2;
+  --g-primary-border: #9073ea;
+  --g-accent-text: #c4a8ff;
+  --g-focus: #c4a8ff;
+  --k-accent-rgb: 196, 168, 255;
+  --k-accent-2-rgb: 196, 168, 255;
+}
+
+html[data-theme="oled"] {
+  --g-bg: #000000;
+  --g-surface-1: #08080a;
+  --g-surface-2: #0e0e11;
+  --g-surface-3: #16161a;
+  --g-field: #050506;
+}
+
+html[data-theme="neutral"] {
+  --g-bg: #18191c;
+  --g-surface-1: #1e1f23;
+  --g-surface-2: #232428;
+  --g-surface-3: #2a2b30;
+  --g-surface-4: #323339;
+  --g-field: #141518;
+  --g-primary: #e0b265;
+  --g-primary-hover: #ebbf75;
+  --g-primary-border: #f0c983;
+  --g-on-primary: #17130b;
+  --g-accent-text: #e5b869;
+  --g-focus: #e5b869;
+  --k-accent-rgb: 229, 184, 105;
+  --k-accent-2-rgb: 229, 184, 105;
+}
+
+/* --- 2. Fond : neutre, sans halo -------------------------------------- */
+html,
+body,
+#app,
+#darkroom-app {
+  background: var(--g-bg) !important;
+  font-size: var(--g-fs);
+  font-feature-settings: "cv11", "ss01", "tnum";
+}
+
+:root .living-cover.is-on {
+  opacity: 0.12;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+
+:root ::selection {
+  background: rgba(var(--k-accent-rgb), 0.35);
+}
+
+/* Icônes SVG */
+.k-icon {
+  flex: none;
+  display: block;
+}
+
+.k-has-svg {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.k-glyph-text {
+  display: none !important;
+}
+
+.k-icon-caret {
+  opacity: 0.6;
+  margin-inline-start: -2px;
+}
+
+/* --- 3. Barre du haut ----------------------------------------------- */
+:root .topbar {
+  background: var(--g-bg) !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--g-line) !important;
+  box-shadow: none !important;
+}
+
+:root .brand {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  gap: 8px;
+}
+
+:root .brand__light {
+  font-weight: 650;
+  opacity: 1;
+  color: var(--g-text-2);
+}
+
+:root .brand__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+/* « 6 photos · WebGL2 60fps » : information de débogage, pas de place dans la barre */
+:root .topbar .brand-badge {
+  display: none;
+}
+
+:root .k-facet-switcher,
+:root .module-picker {
+  background: var(--g-field) !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: var(--g-r-lg) !important;
+  padding: 3px;
+  gap: 2px;
+  box-shadow: none !important;
+}
+
+:root .k-facet-pill,
+:root .module-btn {
+  height: 26px;
+  border-radius: var(--g-r) !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--g-text-2) !important;
+  font-size: var(--g-fs);
+  font-weight: 550 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root .k-facet-pill:hover:not(.active),
+:root .module-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--g-text) !important;
+  box-shadow: none !important;
+}
+
+:root .k-facet-pill.active,
+:root .module-btn.active {
+  background: var(--g-surface-4) !important;
+  color: var(--g-text) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4) !important;
+}
+
+:root .module-btn.active::after {
+  display: none !important;
+}
+
+:root .k-facet-glyph {
+  color: inherit;
+  display: inline-flex;
+  opacity: 0.85;
+}
+
+:root .k-facet-pill.active .k-facet-glyph {
+  color: var(--g-accent-text);
+  opacity: 1;
+}
+
+:root .k-facet-tag,
+:root .module-btn .shortcut-hint {
+  font-family: var(--font-sans) !important;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: var(--g-r-sm);
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--g-text-3) !important;
+}
+
+:root .k-facet-pill.active .k-facet-tag {
+  background: rgba(var(--k-accent-rgb), 0.16) !important;
+  color: var(--g-accent-text) !important;
+}
+
+/* Boutons secondaires de la barre (Assistants, Commandes, Immich) : discrets */
+:root .kaona-id-btn {
+  height: var(--g-h);
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: var(--g-r) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--g-text-2) !important;
+  font-size: var(--g-fs) !important;
+  font-weight: 550 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root .kaona-id-btn:hover,
+:root .kaona-id-btn.synced {
+  background: var(--g-surface-3) !important;
+  color: var(--g-text) !important;
+}
+
+:root .kaona-id-btn .k-icon {
+  opacity: 0.9;
+}
+
+.k-kbd {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: var(--g-r-sm);
+  border: 1px solid var(--g-line-strong);
+  color: var(--g-text-3);
+  white-space: nowrap;
+}
+
+/* Avatar Kaona ID */
+.k-avatar-btn {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-inline-start: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.k-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.k-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.k-avatar--empty {
+  background: var(--g-surface-3);
+  color: var(--g-text-3);
+}
+
+.k-avatar-btn:hover .k-avatar,
+.k-avatar-btn:focus-visible .k-avatar {
+  box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 3.5px var(--g-line-strong);
+}
+
+.k-avatar-btn:focus-visible {
+  outline: none;
+}
+
+.k-avatar-btn:focus-visible .k-avatar {
+  box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px var(--g-focus);
+}
+
+.k-avatar-dot {
+  position: absolute;
+  inset-inline-end: 1px;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--g-bg);
+  background: transparent;
+  display: none;
+}
+
+.k-avatar-btn.synced .k-avatar-dot {
+  display: block;
+  background: var(--g-success);
+}
+
+.k-avatar-btn.sso-hint .k-avatar-dot {
+  display: block;
+  background: var(--g-warning);
+}
+
+:root .k-winbtn {
+  color: var(--g-text-3);
+}
+
+:root .k-winbtn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--g-text);
+}
+
+:root .k-studio-breadcrumb {
+  font-size: var(--g-fs);
+}
+
+/* --- 4. Barre de menus ----------------------------------------------- */
+:root .k-unified-menubar {
+  background: var(--g-bg) !important;
+  border-bottom: 1px solid var(--g-line) !important;
+  backdrop-filter: none !important;
+}
+
+:root .k-menu-trigger {
+  border-radius: var(--g-r-sm) !important;
+  color: var(--g-text-2) !important;
+  font-weight: 500 !important;
+}
+
+:root .k-menu-trigger:hover,
+:root .k-menu-trigger.is-open {
+  background: var(--g-surface-3) !important;
+  color: var(--g-text) !important;
+}
+
+:root .k-menu-dropdown,
+:root .assistants-dropdown,
+:root .k-context-menu,
+:root .context-menu {
+  background: var(--g-surface-2) !important;
+  border: 1px solid var(--g-line-strong) !important;
+  border-radius: var(--g-r-lg) !important;
+  box-shadow: var(--g-shadow-pop) !important;
+  backdrop-filter: none !important;
+  padding: 4px !important;
+}
+
+:root .k-menu-item,
+:root .assistants-item {
+  border-radius: var(--g-r-sm) !important;
+  color: var(--g-text) !important;
+  font-size: var(--g-fs) !important;
+  font-weight: 450 !important;
+}
+
+:root .k-menu-item:hover,
+:root .k-menu-item:focus-visible,
+:root .assistants-item:hover {
+  background: var(--g-surface-4) !important;
+  color: #fff !important;
+}
+
+:root .k-menu-item-kbd {
+  font-family: var(--font-sans) !important;
+  font-size: 10.5px !important;
+  color: var(--g-text-3) !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+:root .k-menu-sep,
+:root .assistants-sep {
+  background: var(--g-line) !important;
+  margin: 4px 6px !important;
+}
+
+:root .assistants-icon {
+  color: var(--g-text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+:root .assistants-text strong {
+  font-weight: 550;
+}
+
+:root .assistants-text small {
+  color: var(--g-text-3);
+}
+
+:root .k-save-pill {
+  font-weight: 500 !important;
+  border-radius: var(--g-r-sm) !important;
+}
+
+/* --- 5. Boutons ------------------------------------------------------ */
+:root .btn-primary,
+:root .btn-primary.accent-btn {
+  height: var(--g-h);
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: var(--g-r) !important;
+  background: var(--g-primary) !important;
+  border: 1px solid var(--g-primary-border) !important;
+  color: var(--g-on-primary) !important;
+  font-size: var(--g-fs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+:root .btn-primary:hover:not(:disabled),
+:root .btn-primary.accent-btn:hover:not(:disabled) {
+  background: var(--g-primary-hover) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  transform: none !important;
+}
+
+:root .btn-primary:active:not(:disabled) {
+  background: var(--g-primary) !important;
+  transform: none !important;
+}
+
+:root .btn-primary.btn-danger {
+  background: #c9373e !important;
+  border-color: #d8494f !important;
+  color: #fff !important;
+}
+
+:root .btn-primary.btn-danger:hover:not(:disabled) {
+  background: #d6434a !important;
+}
+
+:root .btn-subtle,
+:root .tool-btn,
+:root .lrc-icon-btn {
+  border-radius: var(--g-r) !important;
+  background: var(--g-surface-3) !important;
+  border: 1px solid var(--g-line-strong) !important;
+  color: var(--g-text) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root .btn-subtle,
+:root .tool-btn {
+  height: var(--g-h-sm);
+  padding: 0 9px;
+  font-size: var(--g-fs-sm);
+  gap: 5px;
+}
+
+:root .btn-subtle:hover:not(:disabled),
+:root .tool-btn:hover:not(:disabled),
+:root .lrc-icon-btn:hover {
+  background: var(--g-surface-4) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root .btn-subtle:active:not(:disabled),
+:root .tool-btn:active:not(:disabled) {
+  background: var(--g-surface-2) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+:root .btn-subtle.active,
+:root .tool-btn.active,
+:root .lrc-icon-btn.active {
+  background: rgba(var(--k-accent-rgb), 0.14) !important;
+  border-color: rgba(var(--k-accent-rgb), 0.35) !important;
+  color: var(--g-accent-text) !important;
+  box-shadow: none !important;
+}
+
+:root .btn-subtle:disabled,
+:root .tool-btn:disabled,
+:root .btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:root .tool-btn:focus-visible,
+:root .btn-subtle:focus-visible,
+:root .btn-primary:focus-visible,
+:root .k-facet-pill:focus-visible,
+:root .module-btn:focus-visible,
+:root .kaona-id-btn:focus-visible,
+:root .lrc-icon-btn:focus-visible,
+:root .lrc-strip-tool:focus-visible {
+  outline: 2px solid var(--g-focus) !important;
+  outline-offset: 2px;
+}
+
+/* Bouton composé d'une seule icône (✕, ▶…) */
+:root button.k-icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root .btn-subtle.k-icon-only,
+:root .tool-btn.k-icon-only {
+  padding: 0 5px;
+}
+
+/* Bandes d'outils (Develop) */
+:root .lrc-strip-tool {
+  border-radius: var(--g-r) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--g-text-2) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root .lrc-strip-tool:hover {
+  background: var(--g-surface-3) !important;
+  color: var(--g-text) !important;
+}
+
+:root .lrc-strip-tool.active {
+  background: rgba(var(--k-accent-rgb), 0.14) !important;
+  color: var(--g-accent-text) !important;
+  box-shadow: none !important;
+}
+
+:root .lrc-icon-btn {
+  height: var(--g-h-sm);
+  font-size: var(--g-fs-sm);
+}
+
+/* Bouton Paramètres en bas de colonne */
+:root .k-sidebar-settings-btn {
+  border-radius: var(--g-r) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--g-text-2) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+:root .k-sidebar-settings-btn:hover {
+  background: var(--g-surface-3) !important;
+  color: var(--g-text) !important;
+}
+
+:root .k-sidebar-settings-kbd {
+  font-family: var(--font-sans) !important;
+  color: var(--g-text-3) !important;
+}
+
+/* Pastilles de choix (Couleur / Noir et blanc, Solo / RVB…) */
+:root .curve-channel-pills button,
+:root .lrc-pill,
+:root .k-pill {
+  border-radius: var(--g-r-sm) !important;
+  box-shadow: none !important;
+}
+
+/* --- 6. Champs, listes déroulantes, cases ----------------------------- */
+:root .form-input,
+:root .form-select,
+:root .ps-select,
+:root .topbar select,
+:root .frame-ws select {
+  border-radius: var(--g-r) !important;
+  background-color: var(--g-field) !important;
+  border: 1px solid var(--g-line-input) !important;
+  color: var(--g-text) !important;
+  font-size: var(--g-fs);
+  box-shadow: none !important;
+}
+
+/* Les listes coupaient le texte en bas : hauteur fixe + texte centré + flèche dessinée */
+:root select.form-select,
+:root select.ps-select,
+:root .frame-ws select,
+:root .modal-card select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--g-h);
+  min-height: var(--g-h);
+  line-height: normal;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-inline-start: 10px;
+  padding-inline-end: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a3a6b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  background-size: 12px 12px !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+:root[dir="rtl"] select.form-select,
+:root[dir="rtl"] .frame-ws select,
+:root[dir="rtl"] .modal-card select {
+  background-position: left 9px center !important;
+}
+
+:root .form-input {
+  min-height: var(--g-h);
+}
+
+:root .form-input:hover,
+:root .form-select:hover {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+:root .form-input:focus,
+:root .form-select:focus,
+:root .frame-ws select:focus,
+:root textarea:focus,
+:root input[type="text"]:focus,
+:root input[type="number"]:focus {
+  outline: none !important;
+  border-color: var(--g-focus) !important;
+  box-shadow: 0 0 0 3px rgba(var(--k-accent-rgb), 0.18) !important;
+}
+
+:root select option {
+  background-color: var(--g-surface-2);
+  color: var(--g-text);
+}
+
+:root input[type="checkbox"],
+:root input[type="radio"] {
+  accent-color: var(--g-primary);
+}
+
+:root .form-label {
+  font-size: var(--g-fs-sm) !important;
+  font-weight: 500 !important;
+  color: var(--g-text-2) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+:root .slider-val-input {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--g-r-sm) !important;
+  color: var(--g-text) !important;
+}
+
+:root .slider-val-input:hover {
+  border-color: var(--g-line-strong) !important;
+}
+
+:root .slider-val-input:focus {
+  background: var(--g-field) !important;
+  border-color: var(--g-focus) !important;
+}
+
+/* --- 7. Curseurs ------------------------------------------------------ */
+:root input[type="range"] {
+  height: 3px;
+  border-radius: 999px;
+  background: #2b2d34;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+:root input[type="range"]::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f4f5f8 !important;
+  border: 0 !important;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.5) !important;
+  transition: box-shadow 0.12s var(--g-ease), transform 0.12s var(--g-ease);
+}
+
+:root input[type="range"]::-webkit-slider-thumb:hover {
+  transform: none;
+  box-shadow: 0 0 0 4px rgba(var(--k-accent-rgb), 0.22), 0 1px 3px rgba(0, 0, 0, 0.5) !important;
+}
+
+:root input[type="range"]:active::-webkit-slider-thumb {
+  transform: none;
+  box-shadow: 0 0 0 5px rgba(var(--k-accent-rgb), 0.3), 0 1px 3px rgba(0, 0, 0, 0.5) !important;
+}
+
+:root input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px var(--g-focus) !important;
+}
+
+:root .slider-zero-tick {
+  width: 1px;
+  margin-left: 0;
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: none;
+}
+
+:root .slider-row:has(input[type="range"]:active) .slider-val-input {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--g-accent-text) !important;
+  font-weight: 600;
+}
+
+:root .slider-label {
+  color: var(--g-text-2);
+}
+
+/* --- 8. Panneaux et en-têtes de rubrique ------------------------------ */
+:root .panel-section {
+  border-color: var(--g-line) !important;
+}
+
+:root .panel-header,
+:root .navigator-header {
+  min-height: 32px;
+  height: auto;
+  padding: 0 10px 0 12px;
+  gap: 8px;
+  background: transparent !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--g-line) !important;
+  box-shadow: none !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  color: var(--g-text-2) !important;
+  line-height: 1.2;
+}
+
+:root .panel-header:hover {
+  background: rgba(255, 255, 255, 0.025) !important;
+  color: var(--g-text) !important;
+}
+
+/* Titre sur une ligne : ellipse plutôt que retour à la ligne */
+:root .panel-header > span:first-child,
+:root .panel-header > .panel-header-left,
+:root .panel-header-left > span:not([class]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .panel-header > :not(:first-child) {
+  flex-shrink: 0;
+  letter-spacing: 0;
+}
+
+:root .panel-header .btn-subtle,
+:root .panel-header .tool-btn {
+  font-weight: 500 !important;
+  text-transform: none;
+}
+
+:root .tree-item,
+:root .preset-item {
+  border-radius: var(--g-r) !important;
+}
+
+:root .tree-item:hover,
+:root .preset-item:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+:root .tree-item.active,
+:root .preset-item.active {
+  background: rgba(var(--k-accent-rgb), 0.12) !important;
+  border-color: rgba(var(--k-accent-rgb), 0.3) !important;
+  box-shadow: none !important;
+}
+
+:root .preset-tag,
+:root .tree-item-count {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-text-3) !important;
+  background: transparent !important;
+  border-color: var(--g-line-strong) !important;
+}
+
+/* --- 9. Modales ------------------------------------------------------- */
+:root .modal-backdrop {
+  background: rgba(5, 6, 8, 0.62) !important;
+  backdrop-filter: blur(3px) !important;
+}
+
+:root .modal-card {
+  background: var(--g-surface-2) !important;
+  border: 1px solid var(--g-line-strong) !important;
+  border-radius: var(--g-r-xl) !important;
+  box-shadow: var(--g-shadow-modal) !important;
+  backdrop-filter: none !important;
+}
+
+:root .modal-header {
+  background: transparent !important;
+  border-bottom: 1px solid var(--g-line) !important;
+  padding: 14px 16px;
+}
+
+:root .modal-title {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.005em;
+  color: var(--g-text) !important;
+}
+
+:root .modal-footer {
+  background: transparent !important;
+  border-top: 1px solid var(--g-line) !important;
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+:root .modal-footer .btn-subtle,
+:root .modal-footer .btn-primary {
+  height: var(--g-h);
+  padding: 0 14px;
+  font-size: var(--g-fs) !important;
+}
+
+:root .modal-footer .btn-subtle {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--g-text-2) !important;
+}
+
+:root .modal-footer .btn-subtle:hover:not(:disabled) {
+  background: var(--g-surface-4) !important;
+  color: var(--g-text) !important;
+}
+
+/* --- 10. Toasts --------------------------------------------------------- */
+:root .toast,
+:root .k-toast {
+  background: var(--g-surface-3) !important;
+  border: 1px solid var(--g-line-strong) !important;
+  border-radius: var(--g-r-lg) !important;
+  box-shadow: var(--g-shadow-pop) !important;
+  backdrop-filter: none !important;
+  color: var(--g-text) !important;
+}
+
+/* --- 11. Espaces Motion et Sample -------------------------------------- */
+:root .frame-ws {
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+:root .frame-ws__title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+:root .frame-ws__beta {
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 6px;
+  border-radius: var(--g-r-sm);
+  background: rgba(var(--k-accent-rgb), 0.14);
+  color: var(--g-accent-text);
+}
+
+:root .frame-ws__subtitle {
+  color: var(--g-text-2);
+}
+
+:root .frame-ws__panel,
+:root .frame-ws__slot,
+:root .frame-ws__timeline {
+  background: var(--g-surface-1) !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: var(--g-r-lg) !important;
+  box-shadow: none !important;
+}
+
+:root .frame-ws__stage {
+  border-radius: var(--g-r-lg) !important;
+  border-color: var(--g-line) !important;
+}
+
+:root .frame-ws__label {
+  color: var(--g-text-2);
+  font-size: var(--g-fs-sm);
+}
+
+:root .frame-ws__label output,
+:root .frame-ws__timecode {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-text);
+}
+
+:root .frame-ws .btn-subtle,
+:root .frame-ws .btn-primary {
+  height: var(--g-h);
+  padding: 0 12px;
+  font-size: var(--g-fs) !important;
+}
+
+:root .frame-ws__clip {
+  border-radius: var(--g-r) !important;
+}
+
+:root .frame-ws__clip.is-selected {
+  border-color: var(--g-focus) !important;
+  box-shadow: 0 0 0 1px var(--g-focus) !important;
+}
+
+/* --- 12. Barre de pellicule et barres d'outils -------------------------- */
+:root .filmstrip,
+:root .lrc-bottom-toolbar,
+:root .develop-bottom-actions {
+  background: var(--g-bg) !important;
+  border-color: var(--g-line) !important;
+  backdrop-filter: none !important;
+}
+
+/* Barres d'actions en bas des colonnes : boutons égaux, même hauteur */
+:root .sidebar-bottom-dock,
+:root .develop-bottom-actions {
+  gap: 6px;
+  background: var(--g-bg) !important;
+  border-color: var(--g-line) !important;
+}
+
+:root .sidebar-bottom-dock button,
+:root .develop-bottom-actions button {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--g-h);
+  padding: 0 8px;
+  font-size: var(--g-fs) !important;
+}
+
+/* --- 13. Largeur : la barre du haut garde ses libellés plus longtemps ---- */
+@media (max-width: 1500px) {
+  :root #open-cmd-palette-btn .k-btn-label,
+  :root #open-cmd-palette-btn > span:not(.k-kbd):not([class*="k-btn-icon"]) {
+    display: none;
+  }
+}
+
+@media (max-width: 1280px) {
+  :root #toggle-assistants-menu-btn .k-btn-label,
+  :root #toggle-assistants-menu-btn > span {
+    display: none;
+  }
+
+  :root .k-kbd {
+    display: none;
+  }
+}
+
+/* Barre d'outils sous l'image : icônes seules tant que la place manque (libellé en infobulle) */
+@container k-devtools (max-width: 1240px) {
+  .lrc-toolbar-left .lrc-icon-btn:has(> .k-btn-icon) .k-btn-label {
+    display: none;
+  }
+
+  .lrc-toolbar-left .lrc-icon-btn:has(> .k-btn-icon) {
+    padding: 0 6px;
+  }
+}
+
+/* --- 14. Atelier Layers (classes ps-*) --------------------------------- */
+:root .ps-studio-shell,
+:root .ps-workspace {
+  background: var(--g-bg) !important;
+}
+
+:root .ps-right-dock,
+:root .ps-toolbox,
+:root .ps-options-bar {
+  background: var(--g-bg) !important;
+  border-color: var(--g-line) !important;
+  backdrop-filter: none !important;
+}
+
+:root .ps-panel-card {
+  background: var(--g-surface-1) !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: var(--g-r-lg) !important;
+  box-shadow: none !important;
+}
+
+:root .ps-card-header {
+  min-height: 32px;
+  padding: 0 10px 0 12px;
+  gap: 8px;
+  background: transparent !important;
+  border-bottom: 1px solid var(--g-line) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  color: var(--g-text-2) !important;
+}
+
+:root .ps-card-header > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .ps-card-header > :not(:first-child) {
+  flex-shrink: 0;
+}
+
+:root .ps-badge-subtle,
+:root .ps-mask-tag {
+  font-family: var(--font-sans) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--g-text-3) !important;
+  border-color: transparent !important;
+  border-radius: var(--g-r-sm) !important;
+}
+
+:root .ps-chip-btn,
+:root .ps-footer-btn,
+:root .ps-mini-icon-btn,
+:root .ps-tool-pill,
+:root .ps-project-tab-add {
+  border-radius: var(--g-r) !important;
+  border: 1px solid var(--g-line-strong) !important;
+  background: var(--g-surface-3) !important;
+  color: var(--g-text) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root .ps-chip-btn:hover,
+:root .ps-footer-btn:hover,
+:root .ps-mini-icon-btn:hover,
+:root .ps-project-tab-add:hover {
+  background: var(--g-surface-4) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+}
+
+:root .ps-chip-btn.active,
+:root .ps-chip-btn.is-active,
+:root .ps-footer-btn.active {
+  background: rgba(var(--k-accent-rgb), 0.14) !important;
+  border-color: rgba(var(--k-accent-rgb), 0.35) !important;
+  color: var(--g-accent-text) !important;
+}
+
+:root .ps-tool-pill {
+  background: var(--g-surface-2) !important;
+  max-width: 340px;
+  overflow: hidden;
+}
+
+:root .ps-tool-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .ps-tool-btn {
+  border-radius: var(--g-r) !important;
+  box-shadow: none !important;
+}
+
+:root .ps-tool-btn.active,
+:root .ps-tool-btn.is-active {
+  background: rgba(var(--k-accent-rgb), 0.16) !important;
+  color: var(--g-accent-text) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--k-accent-rgb), 0.35) !important;
+}
+
+:root .ps-text-input,
+:root .ps-opt-control {
+  border-radius: var(--g-r) !important;
+  background: var(--g-field) !important;
+  border-color: var(--g-line-input) !important;
+}
+
+:root .ps-slider-head,
+:root .ps-mini-lbl {
+  color: var(--g-text-2);
+}
+
+:root .ps-slider-head output,
+:root .ps-slider-head b,
+:root .ps-slider-head strong {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zones de texte multi-lignes : elles retrouvent leur hauteur (rows) */
+:root textarea.form-input {
+  height: auto;
+  min-height: 96px;
+  padding: 8px 10px;
+  line-height: 1.45;
+}
+
+/* Pictogramme SVG en tête d'un libellé en ligne (arborescences, assistants) */
+:root .tree-item-label > .k-has-svg,
+:root .assistants-text strong > .k-has-svg {
+  display: inline-flex !important;
+  vertical-align: -2px;
+  margin-inline-end: 6px;
+  color: var(--g-text-2);
+}
+
+:root .k-cmd-icon,
+:root .k-ctx-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--g-text-2);
+}
+
+/* Libellés qui passaient sur deux lignes */
+:root .wb-eyedropper-btn,
+:root .ps-mini-icon-btn,
+:root .ps-chip-btn,
+:root .ps-footer-btn {
+  white-space: nowrap;
+}
+
+:root .wb-eyedropper-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--g-r-sm);
+  border: 1px solid var(--g-line-strong);
+  background: var(--g-surface-3);
+  color: var(--g-text);
+  font-size: var(--g-fs-sm);
+}
+
+:root .wb-eyedropper-btn.active {
+  background: rgba(var(--k-accent-rgb), 0.14);
+  border-color: rgba(var(--k-accent-rgb), 0.35);
+  color: var(--g-accent-text);
+}
+
+:root .sub-group-title > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pictogramme SVG + libellé : espacement constant (l'espace texte d'origine est masqué) */
+:root .ps-chip-btn,
+:root .ps-footer-btn,
+:root .ps-mini-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* Menu du bouton avatar (compte, réglages, mises à jour) */
+.k-avatar-menu-wrap .k-avatar-dropdown { width: 272px; }
+.k-avatar-menu-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.k-avatar-menu-head .k-avatar { width: 34px; height: 34px; flex: none; }
+.k-avatar-menu-id { display: flex; flex-direction: column; min-width: 0; }
+.k-avatar-menu-id strong { font-size: 12.5px; color: var(--g-text, #ececf0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-avatar-menu-id small { font-size: 11px; color: var(--g-text-3, #6e717c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-avatar-menu-sep { height: 1px; margin: 4px 6px; background: rgba(255, 255, 255, 0.08); }
+.k-avatar-item .assistants-icon { color: var(--g-text-2, #a3a6b0); }
+
+/* Une liste déroulante ouverte dans la barre du haut (Assistants, avatar) passe au-dessus de la
+   rangée des menus Fichier / Édition… (la barre est un élément flex à z-index 30, la rangée des
+   menus est à 62). */
+.k-topbar-stack > .topbar:has(.assistants-dropdown) {
+  z-index: 70;
+}
+
+/* ==========================================================================
+   Standards Kaona Suite (déc. 2026) : thème par défaut teinté du bleu du logo,
+   logo dans l'en-tête de la sidebar, icône « Mise à jour disponible », connexion
+   par le navigateur, réglages de fenêtre et d'administrateur.
+   ========================================================================== */
+
+/* Thème par défaut (« Graphite Marianne ») : base sombre légèrement teintée du bleu dominant
+   du logo Kaona Frame (#1c3490). Le thème « Gris neutre calibré photo » reste neutre. */
+html[data-theme="aura"] {
+  --g-bg: #0b0d15;
+  --g-surface-1: #10131d;
+  --g-surface-2: #141826;
+  --g-surface-3: #1a1f2f;
+  --g-surface-4: #22283a;
+  --g-field: #0d1019;
+  --g-line: rgba(150, 170, 255, 0.075);
+  --g-line-strong: rgba(150, 170, 255, 0.12);
+  --g-line-input: rgba(150, 170, 255, 0.11);
+  --g-text-2: #a4a9ba;
+  --g-text-3: #6d7387;
+  --lrc-matte-dark: #0a0c13;
+  --k-slider-track: #2a3044;
+}
+
+/* Sidebar gauche assez large pour ne tronquer aucun libellé (15 langues). */
+.main-area {
+  grid-template-columns: 9px 300px 1fr 296px 9px;
+}
+
+.main-area.right-collapsed {
+  grid-template-columns: 9px 300px 1fr 0px 9px;
+}
+
+/* Logo : une vraie image (plus de fond CSS), nette sous macOS comme sous Windows. */
+:root .brand__dot {
+  display: block;
+  object-fit: cover;
+  background: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.brand__name {
+  white-space: nowrap;
+}
+
+/* En-tête de la sidebar (standard Kaona Capture) : logo + « Kaona Frame ». Sous la barre du haut,
+   donc jamais sous les feux tricolores de macOS. */
+.k-side-brand {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--g-line);
+}
+
+:root .k-side-brand .brand {
+  font-size: 15px;
+  gap: 9px;
+}
+
+:root .k-side-brand .brand__dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+/* Icône « Mise à jour disponible » juste à gauche de Réduire. */
+.k-winbtn--update {
+  color: var(--g-accent-text);
+}
+
+.k-winbtn--update:hover {
+  color: var(--g-text);
+  background: rgba(var(--k-accent-rgb), 0.16);
+}
+
+/* Connexion par le navigateur. */
+.k-browser-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.k-browser-signin__title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--g-text);
+}
+
+.k-browser-signin__desc,
+.k-browser-signin__hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--g-text-2);
+  overflow-wrap: anywhere;
+}
+
+.k-browser-signin__start {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.k-browser-signin__code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: var(--g-r-lg);
+  background: var(--g-field);
+  border: 1px solid var(--g-line-strong);
+}
+
+.k-browser-signin__digits {
+  font-family: var(--k-font);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--g-accent-text);
+  user-select: all;
+}
+
+.k-browser-signin__wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--g-text-2);
+}
+
+.k-browser-signin__spinner {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(var(--k-accent-rgb), 0.3);
+  border-top-color: rgba(var(--k-accent-rgb), 0.95);
+  animation: k-browser-spin 0.9s linear infinite;
+}
+
+@keyframes k-browser-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+html.kaona-calm .k-browser-signin__spinner,
+html.kaona-lite .k-browser-signin__spinner,
+html[data-perf="low"] .k-browser-signin__spinner {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-browser-signin__spinner {
+    animation: none;
+  }
+}
+
+.k-browser-signin__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.k-browser-signin__actions .btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.k-browser-signin__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--g-warning);
+}
+
+.k-browser-signin__or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--g-text-3);
+}
+
+.k-browser-signin__or::before,
+.k-browser-signin__or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--g-line);
+}
+
+/* Paramètres : fenêtre et administrateur. */
+.k-settings-window,
+.k-settings-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.k-settings-admin {
+  padding: 10px 12px;
+  border-radius: var(--g-r);
+  border: 1px solid var(--g-line-strong);
+  background: var(--g-surface-2);
+}
+
+.k-settings-admin__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--g-text-2);
+}
+
+.k-settings-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: #e4e6ee;
+}
+
+.k-settings-hint {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--g-text-3);
+}
+
+.k-admin-chip {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 650;
+  vertical-align: 1px;
+  color: var(--g-accent-text);
+  background: rgba(var(--k-accent-rgb), 0.14);
+  border: 1px solid rgba(var(--k-accent-rgb), 0.3);
+}
+
+/* Éléments réservés à l'administrateur (raccourcis personnels) : masqués hors vue admin,
+   et dans « Aperçu utilisateur standard ». */
+html:not([data-kaona-admin="1"]) [data-admin-only] {
+  display: none !important;
+}

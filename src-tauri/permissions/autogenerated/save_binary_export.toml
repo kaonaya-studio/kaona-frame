@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-binary-export"
+description = "Enables the save_binary_export command without any pre-configured scope."
+commands.allow = ["save_binary_export"]
+
+[[permission]]
+identifier = "deny-save-binary-export"
+description = "Denies the save_binary_export command without any pre-configured scope."
+commands.deny = ["save_binary_export"]

@@ -1,0 +1,29 @@
+[package]
+name = "kaona-darkroom-fuzz"
+version = "0.0.0"
+publish = false
+license = "FSL-1.1-ALv2"
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.kaona-darkroom]
+path = ".."
+
+[[bin]]
+name = "fuzz_dng"
+path = "fuzz_targets/fuzz_dng.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_cr3"
+path = "fuzz_targets/fuzz_cr3.rs"
+test = false
+doc = false
+bench = false

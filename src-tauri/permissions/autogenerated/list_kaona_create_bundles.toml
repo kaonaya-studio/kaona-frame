@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-kaona-create-bundles"
+description = "Enables the list_kaona_create_bundles command without any pre-configured scope."
+commands.allow = ["list_kaona_create_bundles"]
+
+[[permission]]
+identifier = "deny-list-kaona-create-bundles"
+description = "Denies the list_kaona_create_bundles command without any pre-configured scope."
+commands.deny = ["list_kaona_create_bundles"]

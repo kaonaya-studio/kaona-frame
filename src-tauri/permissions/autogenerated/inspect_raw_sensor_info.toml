@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-inspect-raw-sensor-info"
+description = "Enables the inspect_raw_sensor_info command without any pre-configured scope."
+commands.allow = ["inspect_raw_sensor_info"]
+
+[[permission]]
+identifier = "deny-inspect-raw-sensor-info"
+description = "Denies the inspect_raw_sensor_info command without any pre-configured scope."
+commands.deny = ["inspect_raw_sensor_info"]

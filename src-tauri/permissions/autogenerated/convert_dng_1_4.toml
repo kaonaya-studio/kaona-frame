@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-convert-dng-1-4"
+description = "Enables the convert_dng_1_4 command without any pre-configured scope."
+commands.allow = ["convert_dng_1_4"]
+
+[[permission]]
+identifier = "deny-convert-dng-1-4"
+description = "Denies the convert_dng_1_4 command without any pre-configured scope."
+commands.deny = ["convert_dng_1_4"]

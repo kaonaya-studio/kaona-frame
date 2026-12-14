@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Fusionné par Tauri dans l'Info.plist de Kaona Frame.app (macOS). -->
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Kaona Frame utilise la caméra seulement quand vous l'ajoutez comme source en direct dans Animate.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Kaona Frame utilise le micro seulement quand vous l'ajoutez comme source audio en direct dans Animate.</string>
+</dict>
+</plist>

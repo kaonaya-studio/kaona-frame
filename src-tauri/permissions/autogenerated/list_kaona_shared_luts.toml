@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-kaona-shared-luts"
+description = "Enables the list_kaona_shared_luts command without any pre-configured scope."
+commands.allow = ["list_kaona_shared_luts"]
+
+[[permission]]
+identifier = "deny-list-kaona-shared-luts"
+description = "Denies the list_kaona_shared_luts command without any pre-configured scope."
+commands.deny = ["list_kaona_shared_luts"]

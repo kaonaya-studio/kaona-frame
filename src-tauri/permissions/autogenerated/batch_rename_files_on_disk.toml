@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-batch-rename-files-on-disk"
+description = "Enables the batch_rename_files_on_disk command without any pre-configured scope."
+commands.allow = ["batch_rename_files_on_disk"]
+
+[[permission]]
+identifier = "deny-batch-rename-files-on-disk"
+description = "Denies the batch_rename_files_on_disk command without any pre-configured scope."
+commands.deny = ["batch_rename_files_on_disk"]

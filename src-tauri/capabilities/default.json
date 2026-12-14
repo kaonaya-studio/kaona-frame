@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Socle commun aux fenêtres principale et « Moniteur secondaire » : fonctions de base de Tauri uniquement. La fenêtre secondaire n'appelle aucune commande de l'application (elle reçoit les images par un canal local).",
+  "windows": [
+    "main",
+    "second-display"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

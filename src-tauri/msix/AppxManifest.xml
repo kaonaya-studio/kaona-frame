@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kaona Frame : modèle du manifeste MSIX (Microsoft Store).
+  `node scripts/build-msix.mjs` remplace les {{JETONS}} et écrit le manifeste final dans le
+  dossier de préparation ; ne pas éditer le manifeste généré.
+  Identity Name / Publisher / PublisherDisplayName : valeurs de Partner Center
+  (Gestion des produits > Identité du produit), passées au script par options ou variables
+  d'environnement (voir scripts/build-msix.mjs).
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity
+    Name="{{IDENTITY_NAME}}"
+    Publisher="{{PUBLISHER}}"
+    Version="{{VERSION}}"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Kaona Frame</DisplayName>
+    <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>{{DESCRIPTION}}</Description>
+  </Properties>
+
+  <Dependencies>
+    <!-- Windows 10 1809 minimum : WebView2 Evergreen y est disponible (préinstallé à partir de Windows 10 21H2 et sur Windows 11). -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+{{RESOURCES}}
+  </Resources>
+
+  <Applications>
+    <Application Id="KaonaFrame" Executable="{{EXECUTABLE}}" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Kaona Frame"
+        Description="{{DESCRIPTION}}"
+        BackgroundColor="#090A0D"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square71x71Logo="Assets\Square71x71Logo.png"
+          Square310x310Logo="Assets\Square310x310Logo.png"
+          ShortName="Kaona Frame">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+            <uap:ShowOn Tile="square310x310Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#090A0D" />
+      </uap:VisualElements>
+      <Extensions>
+{{FILE_TYPE_ASSOCIATIONS}}
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Application de bureau Win32 (Tauri) : runFullTrust est la capacité attendue par Partner Center pour ce type d'appli. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

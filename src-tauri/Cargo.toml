@@ -1,0 +1,53 @@
+[package]
+name = "kaona-darkroom"
+version = "2.4.1"
+description = "Kaona Frame (ex-Kaona Darkroom) — Catalogage et développement photo RAW/DNG/ProRAW 14/16-bit sur GPU & Atelier Multi-Calques 16/32-bit, compagnon de Kaona Lens"
+authors = ["Lucas Moreau (Kaonaya) <contact@lucasmoreau.fr>"]
+license = "FSL-1.1-ALv2"
+edition = "2021"
+rust-version = "1.89"
+
+[lib]
+name = "kaona_darkroom_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.0.0", features = [] }
+
+[dependencies]
+# Icône de la zone de notification / barre des menus (standard de fenêtre Kaona Suite).
+tauri = { version = "2.1.0", features = ["protocol-asset", "tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2.0.0"
+tauri-plugin-dialog = "2.0.0"
+tauri-plugin-opener = "~2.5"
+tauri-plugin-http = "2.0.0"
+tauri-plugin-sql = { version = "2.0.0", features = ["sqlite"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+walkdir = "2.5"
+notify = "8.2.0"
+notify-debouncer-mini = "0.7.0"
+sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+ed25519-dalek = { version = "2", default-features = false }
+rawler = { version = "0.8.0", default-features = false }
+rayon = "1.10"
+dunce = "1.0"
+# Cache des aperçus CLI dans le dossier de l'utilisateur (déjà tirée par Tauri).
+dirs = "7"
+# Les fichiers supprimés depuis l'app vont à la corbeille du système.
+trash = "5.4.0"
+# Même version que celle tirée par sqlx (limite SQLITE_LIMIT_ATTACHED sur le catalogue).
+libsqlite3-sys = { version = "0.30.1", default-features = false }
+# Jeton Kaona et clé Immich dans le trousseau du système (Windows, macOS, Linux).
+keyring = { version = "3.6.3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust", "vendored"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+# Pas de `panic = "abort"`. Une panique dans un décodeur (fichier piégé) doit être rattrapée
+# (`spawn_blocking`, `catch_unwind` dans scan.rs et cr3_lrcat.rs) au lieu de fermer l'application.
+strip = true

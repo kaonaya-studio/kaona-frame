@@ -1,0 +1,165 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaona Frame",
+  "version": "2.4.1",
+  "identifier": "com.kaona.darkroom",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1425",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kaona Frame",
+        "width": 1520,
+        "height": 940,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "resizable": true,
+        "decorations": false,
+        "center": true,
+        "visible": false,
+        "theme": "Dark",
+        "backgroundColor": "#0b0d15"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost immich: http://immich.localhost blob: data:; media-src 'self' asset: http://asset.localhost blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src kaona-create: http://kaona-create.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Photography",
+    "resources": {
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../licenses/": "licenses/"
+    },
+    "publisher": "Kaonaya",
+    "copyright": "Copyright © 2026 Lucas Moreau (Kaonaya)",
+    "shortDescription": "Catalogue et développement photo RAW/DNG/ProRAW compagnon de Kaona Lens",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["dng", "DNG"],
+        "name": "Photographie RAW Digital Negative (DNG)",
+        "description": "Photographie DNG / Apple ProRAW pour Kaona Frame",
+        "role": "Editor",
+        "mimeType": "image/x-adobe-dng"
+      },
+      {
+        "ext": ["xmp", "XMP"],
+        "name": "Preset et sidecar XMP de développement",
+        "description": "Métadonnées et recette de développement XMP",
+        "role": "Editor",
+        "mimeType": "application/rdf+xml"
+      },
+      {
+        "ext": ["cube", "CUBE"],
+        "name": "Look 3D LUT Kaona (.cube)",
+        "description": "Table de correspondance couleur 3D LUT (.cube)",
+        "role": "Viewer",
+        "mimeType": "text/plain"
+      },
+      {
+        "ext": ["psd", "PSD", "psb", "PSB"],
+        "name": "Document multi-calques PSD (.psd, .psb)",
+        "description": "Document multi-calques PSD ou PSB",
+        "role": "Editor",
+        "mimeType": "image/vnd.adobe.photoshop"
+      },
+      {
+        "ext": ["ora", "ORA", "xcf", "XCF", "kra", "KRA"],
+        "name": "Document Multi-Calques OpenRaster / GIMP / Krita (.ora, .xcf, .kra)",
+        "description": "Document multi-calques ouvert pour Kaona Frame (Layers)",
+        "role": "Editor",
+        "mimeType": "image/openraster"
+      },
+      {
+        "ext": ["cr3", "CR3", "cr2", "CR2", "arw", "ARW", "nef", "NEF", "raf", "RAF", "rw2", "RW2", "orf", "ORF"],
+        "name": "Photographie RAW Capteur Appareil Photo",
+        "description": "Fichier RAW appareil photo pour Kaona Frame",
+        "role": "Editor",
+        "mimeType": "image/x-dcraw"
+      },
+      {
+        "ext": ["hdr", "HDR", "exr", "EXR", "fits", "FITS", "fit", "FIT"],
+        "name": "Image HDR / OpenEXR / Astrophotographie FITS",
+        "description": "Image à grande gamme dynamique 32-bit pour Kaona Frame",
+        "role": "Editor",
+        "mimeType": "image/x-exr"
+      },
+      {
+        "ext": ["tif", "TIF", "tiff", "TIFF"],
+        "name": "Image TIFF 16-bit et Multi-Calques Tag 37724 (.tif, .tiff)",
+        "description": "Document TIFF haute précision 16-bit ou multi-calques pour Kaona Frame",
+        "role": "Editor",
+        "mimeType": "image/tiff"
+      }
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "entitlements": "entitlements.mac.plist"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libayatana-appindicator3-1"]
+      },
+      "rpm": {
+        "depends": ["webkit2gtk4.1", "gtk3", "libappindicator-gtk3"]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "French",
+          "SpanishInternational",
+          "German",
+          "Italian",
+          "PortugueseBR",
+          "Dutch",
+          "Polish",
+          "Turkish",
+          "Russian",
+          "Arabic",
+          "Swedish",
+          "Japanese",
+          "Korean",
+          "SimpChinese"
+        ],
+        "customLanguageFiles": {
+          "Polish": "nsis/Polish.nsh"
+        },
+        "displayLanguageSelector": false,
+        "installMode": "currentUser",
+        "installerHooks": "nsis/hooks.nsh"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  },
+  "plugins": {
+    "sql": {
+      "preload": ["sqlite:kaona-darkroom.db"]
+    }
+  }
+}

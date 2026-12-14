@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-detect-default-photo-folders"
+description = "Enables the detect_default_photo_folders command without any pre-configured scope."
+commands.allow = ["detect_default_photo_folders"]
+
+[[permission]]
+identifier = "deny-detect-default-photo-folders"
+description = "Denies the detect_default_photo_folders command without any pre-configured scope."
+commands.deny = ["detect_default_photo_folders"]

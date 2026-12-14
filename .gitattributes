@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.command text eol=lf
+*.cube text eol=lf
+*.nsh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+*.icns binary
+*.psd binary
+*.psb binary

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-develop-raw-sensor-rgba16f"
+description = "Enables the develop_raw_sensor_rgba16f command without any pre-configured scope."
+commands.allow = ["develop_raw_sensor_rgba16f"]
+
+[[permission]]
+identifier = "deny-develop-raw-sensor-rgba16f"
+description = "Denies the develop_raw_sensor_rgba16f command without any pre-configured scope."
+commands.deny = ["develop_raw_sensor_rgba16f"]

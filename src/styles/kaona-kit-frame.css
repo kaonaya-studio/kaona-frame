@@ -1,0 +1,173 @@
+/* Kaona Kit 1.2.0 — Kaona Frame styles (WebGL2-safe: transform/opacity only, 0 idle animations) */
+
+/* Dark glass toast theme override for Kaona Frame */
+html[data-theme] .ktoast {
+  --kt-fg: rgba(244, 245, 248, 0.94);
+  --kt-dim: rgba(185, 190, 200, 0.72);
+  --kt-glass: rgba(22, 23, 28, 0.82);
+  --kt-solid: rgba(26, 27, 33, 0.97);
+  --kt-btn: rgba(255, 255, 255, 0.12);
+  --kt-btn-hi: rgba(255, 255, 255, 0.2);
+  --kt-edge: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.01)), var(--kt-glass);
+}
+
+:root {
+  --kaona-toast-top: 46px;
+  --kaona-toast-right: 14px;
+  --kaona-toast-z: 9600;
+  --kaona-no: #e5484d;
+  --kaona-yes: #46a758;
+  --kaona-accent: var(--accent, #5e8bff);
+  --kring-on: var(--accent, #5e8bff);
+  --kring-off: rgba(255, 255, 255, 0.18);
+  --kring-fg: rgba(244, 245, 248, 0.94);
+  --kring-dim: rgba(185, 190, 200, 0.72);
+  --kring-size: 56px;
+}
+
+/* Kit 1.2.0 : réglages des briques pour Kaona Frame.
+   Le cœur et le surligneur prennent l'accent de l'appli ; le HUD, la barre « Annuler » et les
+   copies qui volent passent au-dessus des panneaux, sous les modales (9999). */
+:root {
+  --kaona-like: var(--kaona-accent);
+  --kaona-hud-bottom: 72px;
+  --kaona-hud-z: 9400;
+  --kaona-undo-bottom: 28px;
+  --kaona-undo-z: 9500;
+  --kaona-fly-z: 9700;
+}
+
+/* s3·a3 pill : la pastille du kit tient lieu de fond de l'onglet actif (Develop / Edit / Animate,
+   puis Bibliothèque / Développement / Tirage). Mêmes couleurs que l'onglet actif du thème Graphite. */
+.k-frame-tabs.kpill-host,
+.module-picker.kpill-host {
+  --kpill-bg: var(--g-surface-4, rgba(var(--k-accent-rgb), 0.16));
+  --kpill-radius: 7px;
+  --kpill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+:root .k-frame-tabs.kpill-host .k-frame-tab.active,
+:root .module-picker.kpill-host .module-btn.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* s6·c4 confirm : les petits boutons gardent leur hauteur pendant le travail et après la coche. */
+.btn-subtle.kconfirm,
+.btn-primary.kconfirm {
+  position: relative;
+  overflow: hidden;
+}
+
+/* s6·d3: Drop zone overlay (only mounted while dragging files) */
+.k-drop-overlay {
+  position: fixed;
+  inset: 12px;
+  z-index: 9700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: rgba(12, 13, 18, 0.72);
+  border: 2px dashed rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+}
+
+.k-drop-overlay__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 34px;
+  border-radius: 14px;
+  background: rgba(24, 25, 31, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(244, 245, 248, 0.96);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+}
+
+.k-drop-overlay__arrow {
+  color: var(--accent, #5e8bff);
+  animation: k-drop-lift 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes k-drop-lift {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(3px); }
+}
+
+.k-drop-overlay__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.k-drop-overlay__hint {
+  font-size: 11.5px;
+  color: rgba(185, 190, 200, 0.78);
+}
+
+/* Reduced motion / calm / lite / low-perf guards */
+@media (prefers-reduced-motion: reduce) {
+  .k-drop-overlay__arrow {
+    animation: none !important;
+  }
+}
+
+html.kaona-calm .k-drop-overlay__arrow,
+html.kaona-lite .k-drop-overlay__arrow,
+html[data-perf="low"] .k-drop-overlay__arrow {
+  animation: none !important;
+}
+
+/* Stop infinite ambient blob animations when Living Cover is off or reduced/low-perf */
+.living-cover:not(.is-on) .living-cover__blob,
+html.kaona-calm .living-cover__blob,
+html.kaona-lite .living-cover__blob,
+html[data-perf="low"] .living-cover__blob {
+  animation: none !important;
+}
+
+/* Kit 1.1.0 : menus déroulants en verre dépoli (KaonaMotion.select), teintés par le thème de Frame.
+   Frame est toujours sombre : on ne suit pas le thème clair du système. */
+html[data-theme] .kselect {
+  --ks-fg: rgba(244, 246, 252, 0.94);
+  --ks-dim: rgba(205, 212, 228, 0.62);
+  --ks-glass: rgba(24, 28, 38, 0.62);
+  --ks-solid: rgba(28, 32, 42, 0.97);
+  --ks-btn: rgba(255, 255, 255, 0.07);
+  --ks-btn-hi: rgba(255, 255, 255, 0.13);
+  --ks-hover: rgba(var(--k-accent-rgb, 94, 139, 255), 0.16);
+  --ks-edge: rgba(255, 255, 255, 0.14);
+  --ks-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 42px -12px rgba(0, 0, 0, 0.7);
+}
+html[data-theme="aura"] .kselect { --ks-glass: rgba(22, 28, 44, 0.62); --ks-solid: rgba(26, 32, 48, 0.97); }
+html[data-theme="gold"] .kselect { --ks-glass: rgba(36, 30, 20, 0.64); --ks-solid: rgba(40, 34, 24, 0.97); }
+html[data-theme="obsidian"] .kselect { --ks-glass: rgba(12, 18, 36, 0.66); --ks-solid: rgba(16, 22, 40, 0.97); }
+html[data-theme="violet"] .kselect { --ks-glass: rgba(30, 20, 44, 0.64); --ks-solid: rgba(34, 24, 48, 0.97); }
+html[data-theme="oled"] .kselect { --ks-glass: rgba(4, 4, 6, 0.78); --ks-solid: rgba(8, 8, 10, 0.98); }
+html[data-theme="neutral"] .kselect { --ks-glass: rgba(32, 32, 32, 0.64); --ks-solid: rgba(36, 36, 36, 0.97); --ks-hover: rgba(255, 255, 255, 0.1); }
+.k-glass-select { width: 100%; min-width: 0; }
+.k-settings-lang .k-glass-select { width: 250px; max-width: 100%; }
+
+/* Kit 1.3.0 : le bloc « Interface sounds » des préférences, aux couleurs de la fenêtre. */
+.k-settings-sounds {
+  color: #e4e6ee;
+  font-size: 11.5px;
+  --ksons-dim: rgba(205, 212, 228, 0.62);
+  --ksons-gap: 8px;
+}
+
+/* Kit 1.3.0 : les transitions et animations propres à Frame s'arrêtent aussi dans les quatre modes
+   de garde-fou (le kit, lui, s'arrête tout seul). Rien dans Frame n'attend `transitionend` ni
+   `animationend` : couper ne bloque aucun geste. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+html.kaona-calm *, html.kaona-calm *::before, html.kaona-calm *::after,
+html.kaona-lite *, html.kaona-lite *::before, html.kaona-lite *::after,
+html[data-perf="low"] *, html[data-perf="low"] *::before, html[data-perf="low"] *::after {
+  transition: none !important;
+  animation: none !important;
+}

@@ -1,0 +1,39 @@
+{
+  "name": "kaona-darkroom",
+  "private": true,
+  "version": "2.4.1",
+  "license": "FSL-1.1-ALv2",
+  "author": "Lucas Moreau (Kaonaya)",
+  "description": "Kaona Frame (ex-Kaona Darkroom) : station photo RAW/DNG/CR3 16-bit sur GPU & Atelier Multi-Calques 8/16/32-bit (.PSD/.PSB/.TIFF/.ORA/.XCF/.KRA) pour Windows, macOS et Ubuntu, compagnon de Kaona Lens & Kaona Create.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run build:create && vite build",
+    "preview": "vite preview --port 1425 --strictPort",
+    "tauri": "tauri",
+    "icons": "python scripts/make-icons.py",
+    "build:desktop": "node scripts/build-desktop.mjs",
+    "build:msix": "node scripts/build-msix.mjs",
+    "icons:msix": "python scripts/make-msix-assets.py",
+    "check": "node scripts/check.mjs",
+    "test:e2e": "node scripts/e2e-ui.mjs",
+    "verify:motion": "node scripts/verify-kit-motion.mjs",
+    "verify:ipc": "node scripts/verify-animate-ipc.mjs",
+    "postinstall": "npm ci --prefix create --no-audit --no-fund",
+    "build:create": "npm --prefix create run build",
+    "dev:create": "npm --prefix create run build -- --watch",
+    "predev": "node -e \"process.exit(require('fs').existsSync('public/create/index.html')?0:1)\" || npm run build:create"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.4.0",
+    "@tauri-apps/plugin-dialog": "^2.2.0",
+    "@tauri-apps/plugin-http": "^2.8.3",
+    "@tauri-apps/plugin-opener": "2.5.2",
+    "@tauri-apps/plugin-sql": "^2.2.0",
+    "mediabunny": "1.65.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.4.0",
+    "vite": "^6.3.0"
+  }
+}

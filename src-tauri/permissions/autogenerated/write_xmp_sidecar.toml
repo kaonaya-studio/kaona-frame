@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-xmp-sidecar"
+description = "Enables the write_xmp_sidecar command without any pre-configured scope."
+commands.allow = ["write_xmp_sidecar"]
+
+[[permission]]
+identifier = "deny-write-xmp-sidecar"
+description = "Denies the write_xmp_sidecar command without any pre-configured scope."
+commands.deny = ["write_xmp_sidecar"]
