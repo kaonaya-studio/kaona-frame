@@ -4,10 +4,13 @@
 // 3. Enregistrement / Renommage d'un Preset (.xmp / .cube / Kaona ID)
 // 4. Création d'une Collection
 
+import { ACCENT_PRESETS, applyAccent, normalizeAccent } from '../services/accent.js';
 import { bindPairingInput, formatPairingCode } from '../services/pairing-code.js';
 import { recipeSummary, developSettingsToRecipe } from '../models/recipe.js';
 import { iconSvg } from './icons.js';
 import { fetchFrameUpdate } from '../services/update-check.js';
+import { serviceHost, serviceUrl } from '../config/services.js';
+import { defaultKaonaApiUrl } from '../kaona-client/index.js';
 import { enhanceGlassSelects, enhanceToggles, rippleTheme } from '../services/kaona-kit-bridge.js';
 import {
     SYNC_SCOPES,
@@ -90,7 +93,8 @@ function parseOfficialUpdatePackageUrl(raw) {
         return null;
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-    if (url.hostname !== 'kaona-api.lucasmoreau.fr') return null;
+    const updateHost = serviceHost('api');
+    if (!updateHost || url.host !== updateHost) return null;
     if (!url.pathname.startsWith('/v1/updates/darkroom/files/') || url.pathname.includes('..')) return null;
     return url;
 }
@@ -134,7 +138,7 @@ function mountModal(innerHtml) {
  * Textes déjà traduits (`t`) : le bloc échappe à la traduction automatique des phrases françaises.
  */
 export function renderBrowserSignInHtml(bs) {
-    const page = bs.page || 'kaona.lucasmoreau.fr/id/approve';
+    const page = bs.page || serviceHost('site');
     const errorKey = bs.error ? `kaonaId.browser.error.${bs.error}` : '';
     let body;
     if (bs.waiting && bs.code) {
@@ -215,7 +219,7 @@ export function renderApproveOriginHtml(info) {
  */
 export function openKaonaIdModal({
     kaonaClient,
-    baseUrl = 'https://kaona-api.lucasmoreau.fr',
+    baseUrl = defaultKaonaApiUrl(),
     onChangeBaseUrl,
     presets = [],
     connectedDevices = [],
@@ -348,7 +352,7 @@ export function openKaonaIdModal({
                             <!-- Approuver un nouvel appareil par code à 8 caractères -->
                             <div style="border-top:1px solid var(--border-subtle);margin-top:10px;padding-top:10px;">
                                 ${!kaonaClient.canApproveDevices() ? `
-                                    <div data-no-i18n="true" style="font-size:11.5px;color:var(--text-secondary);">${escapeHtml(t('kaonaId.approve.appScope'))}</div>
+                                    <div data-no-i18n="true" style="font-size:11.5px;color:var(--text-secondary);">${escapeHtml(t('kaonaId.approve.appScope', { site: serviceHost('site') || 'Kaona' }))}</div>
                                 ` : !approveStep ? `
                                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                                         <span style="font-size:11.5px;color:var(--text-secondary);">Connecter un autre appareil (MacBook, Web, iPhone) avec un code à 8 caractères ?</span>
@@ -405,9 +409,9 @@ export function openKaonaIdModal({
 
                     <!-- Serveur Kaona API -->
                     <div class="form-row">
-                        <label class="form-label">Serveur Kaona ID (<code>https://kaona-api.lucasmoreau.fr</code> par défaut — vider pour le bac à sable local hors-ligne)</label>
+                        <label class="form-label">Serveur Kaona ID (${defaultKaonaApiUrl() ? `<code>${escapeHtml(defaultKaonaApiUrl())}</code> par défaut — ` : ''}vider pour le bac à sable local hors-ligne)</label>
                         <div style="display:flex;gap:8px;">
-                            <input type="text" class="form-input" id="kaona-api-url" value="${escapeHtml(baseUrl)}" placeholder="https://kaona-api.lucasmoreau.fr" />
+                            <input type="text" class="form-input" id="kaona-api-url" value="${escapeHtml(baseUrl)}" placeholder="${escapeHtml(defaultKaonaApiUrl() || 'https://')}" />
                             <button class="btn-subtle" id="kaona-save-url-btn">Appliquer</button>
                         </div>
                     </div>
@@ -596,7 +600,7 @@ export function openSavePresetModal({
                 </div>
                 <div class="form-row">
                     <label class="form-label">Résumé de la recette (compatible Kaona Lens)</label>
-                    <div style="padding:8px 10px;background:#141519;border:1px solid #2b2d34;border-radius:4px;font-family:var(--font-mono);font-size:11px;color:#e0a458;">
+                    <div style="padding:8px 10px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:4px;font-family:var(--font-mono);font-size:11px;color:#e0a458;">
                         ${escapeHtml(summaryText)}
                     </div>
                 </div>
@@ -937,7 +941,7 @@ export function openImmichBridgeModal({
                     <button class="btn-subtle" id="modal-close-btn">✕</button>
                 </div>
                 <div class="modal-body" style="max-height:74vh;overflow:auto;">
-                    <div style="background:#1c1e22;border:1px solid #343842;border-radius:4px;padding:10px 12px;font-size:11px;color:#b8bcc4;line-height:1.45;">
+                    <div style="background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:4px;padding:10px 12px;font-size:11px;color:#b8bcc4;line-height:1.45;">
                         <strong style="color:#e0a458;">Architecture « Zéro Double Upload » (Split-Plane Sync) :</strong><br/>
                         • <strong>Pixels lourds (DNG 50 Mo / JPEG)</strong> : gérés par <strong>Immich & Nextcloud</strong> (en Wi-Fi uniquement, sans consommer de 4G/5G).<br/>
                         • <strong>Tickets de Recettes & Tri (~1,5 Ko JSON)</strong> : synchronisés instantanément via <strong>Kaona ID</strong> (Looks <code>.cube</code>, Halation, Grain, Étoiles, Drapeaux).
@@ -1073,7 +1077,7 @@ export function openImmichBridgeModal({
 /**
  * Modale d'aide-mémoire des raccourcis clavier (Ctrl+/ ou ?).
  */
-export function openKeyboardShortcutsModal() {
+export function openKeyboardShortcutsModal({ rows = null, onReset = null, onResetAll = null } = {}) {
     const shortcuts = [
         ['G', 'Module Bibliothèque — Mode Grille (Cellules étendues)'],
         ['E', 'Module Bibliothèque — Mode Loupe plein écran'],
@@ -1106,26 +1110,56 @@ export function openKeyboardShortcutsModal() {
         ['Ctrl+E / ⇧⌘⌥E (Atelier)', 'Fusionner vers le bas (Ctrl+E) / Tampon des calques visibles (Stamp)'],
     ];
 
+    const keysHtml = (keys) => (!keys || !keys.length) ? `<span class="k-shortcut-unset">${escapeHtml(t('shortcut.notSet'))}</span>` : `<span class="k-keys">${keys.map((k) => `<span class="k-key">${escapeHtml(k)}</span>`).join('')}</span>`;
+    const listHtml = () => {
+        const list = typeof rows === 'function' ? rows() : [];
+        if (!list.length) return '';
+        return `
+            <div class="k-shortcut-section-title">Vos raccourcis et ceux des commandes</div>
+            <div class="k-shortcut-rows">
+                ${list.map((r) => `
+                    <div class="k-shortcut-row">
+                        <span class="k-shortcut-row-title">${escapeHtml(r.title)}</span>
+                        ${keysHtml(r.keys)}
+                        ${r.custom && onReset ? `<button type="button" class="k-aura k-aura--sm k-aura--ghost" data-shortcut-reset="${escapeHtml(r.id)}" title="Rétablir"><span class="k-lab">Rétablir</span></button>` : '<span></span>'}
+                    </div>`).join('')}
+            </div>
+            <div class="k-shortcut-section-title">Aide-mémoire</div>`;
+    };
+    const bodyHtml = () => `
+        ${listHtml()}
+        <div class="k-shortcut-cheats">
+            ${shortcuts.map(([key, desc]) => `
+                ${keysHtml(String(key).split(/\s*\+\s*/).filter(Boolean).length > 1 && !/[\/(]/.test(key) ? String(key).split(/\s*\+\s*/) : [key])}
+                <span class="k-shortcut-desc">${escapeHtml(desc)}</span>
+            `).join('')}
+        </div>`;
+
     const modal = mountModal(`
-        <div class="modal-card" style="width:540px;">
+        <div class="modal-card" style="width:600px;">
             <div class="modal-header">
-                <span class="modal-title">Raccourcis clavier de Kaona Frame</span>
+                <span class="modal-title">Raccourcis</span>
                 <button class="btn-subtle" id="modal-close-btn">✕</button>
             </div>
-            <div class="modal-body" style="max-height:70vh;overflow:auto;">
-                <div style="display:grid;grid-template-columns:130px 1fr;gap:6px 12px;align-items:center;">
-                    ${shortcuts.map(([key, desc]) => `
-                        <code style="background:#161616;border:1px solid #383838;border-radius:3px;padding:3px 7px;font-family:var(--font-mono);font-size:10.5px;color:#e0a458;text-align:center;">${escapeHtml(key)}</code>
-                        <span style="font-size:11.5px;color:#d4d4d4;">${escapeHtml(desc)}</span>
-                    `).join('')}
-                </div>
-            </div>
+            <div class="modal-body" id="shortcuts-modal-body" style="max-height:70vh;overflow:auto;">${bodyHtml()}</div>
             <div class="modal-footer">
+                ${onResetAll ? '<button class="btn-subtle" id="shortcuts-reset-all-btn">Tout rétablir</button>' : ''}
                 <button class="btn-primary" id="modal-done-btn">Fermer</button>
             </div>
         </div>
     `);
 
+    const refresh = () => {
+        const body = modal.querySelector('#shortcuts-modal-body');
+        if (body) body.innerHTML = bodyHtml();
+    };
+    modal.addEventListener('click', (e) => {
+        const btn = e.target.closest?.('[data-shortcut-reset]');
+        if (!btn || !onReset) return;
+        onReset(btn.dataset.shortcutReset);
+        refresh();
+    });
+    modal.querySelector('#shortcuts-reset-all-btn')?.addEventListener('click', () => { onResetAll?.(); refresh(); });
     modal.querySelector('#modal-close-btn')?.addEventListener('click', closeActiveModal);
     modal.querySelector('#modal-done-btn')?.addEventListener('click', closeActiveModal);
 }
@@ -1164,6 +1198,10 @@ export function openSettingsModal({
     isAdmin = false,
     // Résultat d'une vérification de mise à jour, remonté à la barre (icône à côté de Réduire).
     onUpdateStatus,
+    // Apparence de la fenêtre (sombre ou clair adouci) : appliquée et mémorisée dès le choix.
+    onAppearanceChange,
+    // Couleur d'accent (indépendante du thème) : appliquée et mémorisée dès le choix.
+    onAccentChange,
     initialUpdateStatus = null,
 }) {
     let checkingUpdate = false;
@@ -1183,7 +1221,7 @@ export function openSettingsModal({
         autoWriteXmpSidecar: state?.immichConfig?.autoWriteXmpSidecar !== false,
         autoApplyKaonaRecipe: state?.immichConfig?.autoApplyKaonaRecipe !== false,
         legacyFreeTransform: isLegacyFreeTransformEnabled(),
-        kaonaBaseUrl: state?.kaonaBaseUrl ?? 'https://kaona-api.lucasmoreau.fr',
+        kaonaBaseUrl: state?.kaonaBaseUrl ?? defaultKaonaApiUrl(),
         startMinimized: Boolean(initialWindowBehavior?.startMinimized),
         closeToTray: Boolean(initialWindowBehavior?.closeToTray),
         hideDockWhenMinimized: Boolean(initialWindowBehavior?.hideDockWhenMinimized),
@@ -1229,7 +1267,7 @@ export function openSettingsModal({
 
                 <div class="modal-body" style="max-height:76vh;overflow-y:auto;gap:14px;">
                     <!-- Carte Version & Mise à jour (style Kaona Speech) -->
-                    <div style="padding:13px 14px;background:#191b1a;border:1px solid #2e3833;border-radius:6px;display:flex;flex-direction:column;gap:10px;">
+                    <div style="padding:13px 14px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;display:flex;flex-direction:column;gap:10px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                             <div style="display:flex;align-items:center;gap:12px;">
                                 <img src="/kaona-darkroom-icon.png" alt="Kaona Frame Aura" style="width:46px;height:46px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,0.55);" />
@@ -1239,7 +1277,7 @@ export function openSettingsModal({
                                         <span class="badge-pill" style="background:rgba(70,167,88,0.18);color:#65db7f;border:1px solid rgba(70,167,88,0.4);font-family:var(--font-mono);">
                                             v${escapeHtml(KAONA_DARKROOM_VERSION_INFO.version)}
                                         </span>
-                                        <span class="badge-pill" style="background:#252525;color:#bcbcbc;">
+                                        <span class="badge-pill" style="background:var(--kg-hover,rgba(255,255,255,0.06));color:var(--kg-muted,#bcbcbc);">
                                             Build ${escapeHtml(KAONA_DARKROOM_VERSION_INFO.buildDate)}
                                         </span>
                                     </div>
@@ -1266,7 +1304,7 @@ export function openSettingsModal({
                                         <span style="display:inline-flex;vertical-align:-2px;margin-inline-end:4px;">${iconSvg(updateStatus.upToDate ? 'check' : 'download', { size: 13 })}</span>${escapeHtml(updateStatus.message)}
                                     </div>
                                     <div style="font-size:10.5px;color:${updateStatus.upToDate ? '#b8dec0' : '#e5d0ad'};">
-                                        Dernière vérification : ${escapeHtml(updateStatus.checkedAt)} · Serveur : kaona-api.lucasmoreau.fr
+                                        Dernière vérification : ${escapeHtml(updateStatus.checkedAt)}${serviceHost('api') ? ` · Serveur : ${escapeHtml(serviceHost('api'))}` : ''}
                                     </div>
                                 </div>
                                 ${updateStatus.downloadUrl && !updateStatus.upToDate ? `
@@ -1313,6 +1351,14 @@ export function openSettingsModal({
                     <!-- Préférences d'Interface Kaona Suite & Espace de travail -->
                     <div class="k-settings-appearance" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:8px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.07);">
                         <div class="form-row">
+                            <label class="form-label" data-no-i18n="true" for="settings-appearance-select">${escapeHtml(t('shell.appearance', {}, activeLang))}</label>
+                            <select class="form-select" id="settings-appearance-select" data-no-i18n="true" title="${escapeHtml(t('shell.appearance.hint', {}, activeLang))}">
+                                <option value="dark" ${(state?.appearance || 'dark') !== 'light' ? 'selected' : ''}>${escapeHtml(t('shell.appearance.dark', {}, activeLang))}</option>
+                                <option value="light" ${state?.appearance === 'light' ? 'selected' : ''}>${escapeHtml(t('shell.appearance.light', {}, activeLang))}</option>
+                            </select>
+                        </div>
+
+                        <div class="form-row">
                             <label class="form-label">Thème Visuel Kaona Suite</label>
                             <select class="form-select" id="settings-theme-select">
                                 <option value="aura" ${draft.uiTheme === 'aura' ? 'selected' : ''}>Graphite Marianne (Défaut)</option>
@@ -1335,7 +1381,7 @@ export function openSettingsModal({
 
                         <div class="form-row">
                             <label class="form-label">Serveur Kaona ID</label>
-                            <input type="text" class="form-input" id="settings-kaona-url-input" value="${escapeHtml(draft.kaonaBaseUrl)}" placeholder="https://kaona-api.lucasmoreau.fr" />
+                            <input type="text" class="form-input" id="settings-kaona-url-input" value="${escapeHtml(draft.kaonaBaseUrl)}" placeholder="${escapeHtml(defaultKaonaApiUrl() || 'https://')}" />
                         </div>
 
                         <div class="form-row">
@@ -1345,6 +1391,14 @@ export function openSettingsModal({
                                     <option value="${pct}" ${Number(draft.uiScale) === pct ? 'selected' : ''}>${pct} %${pct === 100 ? ' (Défaut)' : ''}</option>
                                 `).join('')}
                             </select>
+                        </div>
+
+                        <div class="form-row" style="grid-column: 1 / -1;" data-no-i18n="true">
+                            <label class="form-label">${escapeHtml(t('settings.accent', {}, activeLang))}</label>
+                            <div class="k-accent-row" id="settings-accent-row" role="radiogroup" aria-label="${escapeHtml(t('settings.accent', {}, activeLang))}">
+                                <button type="button" class="k-accent-dot k-accent-dot--theme" data-accent="" role="radio" aria-checked="${state?.accent ? 'false' : 'true'}" title="${escapeHtml(t('settings.accent', {}, activeLang))}" style="--dot:#5b7cf0;"></button>
+                                ${ACCENT_PRESETS.map((a) => `<button type="button" class="k-accent-dot" data-accent="${a.color}" role="radio" aria-checked="${state?.accent === a.color ? 'true' : 'false'}" title="${escapeHtml(a.label)}" style="--dot:${a.color};"></button>`).join('')}
+                            </div>
                         </div>
 
                         <div class="form-row" style="grid-column: span 2;">
@@ -1358,18 +1412,21 @@ export function openSettingsModal({
                         </div>
                     </div>
 
-                    <!-- Options de Synchronisation, Apparence & Démarrage -->
-                    <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#1b1b1b;border:1px solid #2c2c2c;border-radius:5px;">
-                        <div style="font-size:10.5px;font-weight:700;color:#b8b8b8;text-transform:uppercase;letter-spacing:0.04em;">
-                            Système, Apparence & Fichiers Sidecar (.XMP / Nextcloud / Kaona Lens)
-                        </div>
-
-                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11.5px;color:#e4e6ee;" data-no-i18n="true">
+                    <!-- Démarrage : lancement automatique et comportement de la fenêtre -->
+                    <div class="k-settings-group k-settings-startup" data-no-i18n="true">
+                        <div class="k-settings-section-title">${iconSvg('gear', { size: 13 })}<span>${escapeHtml(t('settings.startup', {}, activeLang))}</span></div>
+                        <label class="k-settings-toggle-row">
                             <input type="checkbox" id="settings-launch-startup-chk" ${draft.launchAtStartup ? 'checked' : ''} ${storeManaged ? 'disabled title="Version Microsoft Store : Paramètres Windows > Applications > Démarrage"' : ''} />
                             <span>${escapeHtml(t('settings.launchAtStartup', {}, activeLang))}</span>
                         </label>
-
                         ${initialWindowBehavior ? renderWindowBehaviorHtml(draft, state?.platform?.os === 'macos', activeLang) : ''}
+                    </div>
+
+                    <!-- Synchronisation, apparence & fichiers sidecar -->
+                    <div class="k-settings-group">
+                        <div class="k-settings-section-title">
+                            <span>Système, Apparence & Fichiers Sidecar (.XMP / Nextcloud / Kaona Lens)</span>
+                        </div>
 
                         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11.5px;color:#e4e6ee;" data-no-i18n="true">
                             <input type="checkbox" id="settings-living-cover-chk" ${draft.livingCover ? 'checked' : ''} />
@@ -1445,7 +1502,7 @@ export function openSettingsModal({
         `);
 
         // Kit 1.1.0 : langue, thème, fond, échelle et stylet en menus de verre dépoli.
-        enhanceGlassSelects(modal, '#settings-language-select, #settings-theme-select, #settings-matte-select, #settings-ui-scale-select, #settings-pressure-curve-select');
+        enhanceGlassSelects(modal, '#settings-language-select, #settings-appearance-select, #settings-theme-select, #settings-matte-select, #settings-ui-scale-select, #settings-pressure-curve-select');
         // Kit 1.2.0 toggle : les cases deviennent l'interrupteur « goutte » (s2·d2) ; elles restent la source.
         enhanceToggles(modal, '#settings-living-cover-chk, #settings-reduce-motion-chk, #settings-immich-bridge-chk, #settings-launch-startup-chk:not([disabled]), #settings-auto-xmp-chk, #settings-auto-recipe-chk, #settings-loupe-info-chk, #settings-legacy-transform-chk, #settings-start-minimized-chk, #settings-close-to-tray-chk, #settings-hide-dock-chk, #settings-preview-non-admin-chk');
 
@@ -1482,6 +1539,24 @@ export function openSettingsModal({
                 state.studio.pressureCurveMode = draft.pressureCurveMode;
             }
         };
+
+        modal.querySelector('#settings-appearance-select')?.addEventListener('change', (e) => {
+            const next = e.target.value === 'light' ? 'light' : 'dark';
+            document.documentElement.dataset.appearance = next;
+            if (onAppearanceChange) onAppearanceChange(next);
+        });
+
+        modal.querySelector('#settings-accent-row')?.addEventListener('click', (e) => {
+            const dot = e.target.closest?.('[data-accent]');
+            if (!dot) return;
+            const next = normalizeAccent(dot.dataset.accent);
+            modal.querySelectorAll('#settings-accent-row [data-accent]').forEach((el) => {
+                el.setAttribute('aria-checked', el === dot ? 'true' : 'false');
+            });
+            if (state) state.accent = next;
+            if (onAccentChange) onAccentChange(next);
+            else applyAccent(next);
+        });
 
         modal.querySelector('#settings-theme-select')?.addEventListener('change', (e) => {
             draft.uiTheme = e.target.value || 'aura';
@@ -1937,7 +2012,8 @@ export function openWebGalleryExportModal({
 
 /**
  * Modale « Signaler un bug / Report a Bug » (Standard Kaona Suite — Relais sécurisé vers salon privé Alert Kaonaia).
- * Envoie exclusivement en POST JSON vers https://os.lucasmoreau.fr/api/kaona-os/bug-report.
+ * Envoie exclusivement en POST JSON vers le relais Kaona OS configuré (`/api/kaona-os/bug-report`).
+ * Sans relais configuré, la modale n'ouvre pas : un message annonce que le service n'est pas configuré.
  */
 export function openBugReportModal({
     version = KAONA_DARKROOM_VERSION_INFO.version,
@@ -1948,6 +2024,11 @@ export function openBugReportModal({
     showToast,
 }) {
     const lang = locale || getCurrentLanguage();
+    const relayUrl = serviceUrl('os', '/api/kaona-os/bug-report');
+    if (!relayUrl) {
+        if (showToast) showToast(t('service.notConfigured', {}, lang));
+        return;
+    }
     let sending = false;
     let errorMsg = '';
     const draft = {
@@ -2038,7 +2119,7 @@ export function openBugReportModal({
 
             const doFetch = fetchImpl || ((...args) => fetch(...args));
             try {
-                const resp = await doFetch('https://os.lucasmoreau.fr/api/kaona-os/bug-report', {
+                const resp = await doFetch(relayUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2547,7 +2628,7 @@ export function openLookSamplerModal({
                 </div>
 
                 <!-- Aperçu Image ou Scrubber Vidéo 1 ligne (zéro timeline NLE) -->
-                <div id="ls-preview-box" style="display:none;background:#111318;border:1px solid #282c36;border-radius:8px;padding:10px;flex-direction:column;gap:8px;">
+                <div id="ls-preview-box" style="display:none;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:8px;padding:10px;flex-direction:column;gap:8px;">
                     <canvas id="ls-frame-canvas" width="360" height="202" style="width:100%;max-height:210px;object-fit:contain;background:#0a0b0e;border-radius:5px;"></canvas>
                     <video id="ls-video-el" muted playsinline style="display:none;"></video>
 
@@ -2889,7 +2970,7 @@ export function openNightSkyAssistantModal({
                 </div>
 
                 ${selectedCount >= 2 ? `
-                    <div style="margin-top:4px;padding:10px;border-radius:7px;background:#141720;border:1px solid #2b3040;display:flex;flex-direction:column;gap:8px;">
+                    <div style="margin-top:4px;padding:10px;border-radius:7px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));display:flex;flex-direction:column;gap:8px;">
                         <div style="font-size:11.5px;font-weight:600;color:#dfe5f2;">✨ Filé d'étoiles (Star Trails) sur les ${selectedCount} poses sélectionnées</div>
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                             <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#b8beca;cursor:pointer;">
@@ -2982,7 +3063,7 @@ export function openSelectiveCopyModal({
                     <button class="btn-subtle" id="sc-none-btn" style="font-size:11px;">Tout décocher</button>
                 </div>
                 ${groupDefs.map((g) => `
-                    <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;background:#15171d;border:1px solid #262932;cursor:pointer;font-size:12px;color:#eceef2;">
+                    <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));cursor:pointer;font-size:12px;color:#eceef2;">
                         <input type="checkbox" class="sc-grp-chk" data-grp="${g.id}" ${activeSet.has(g.id) ? 'checked' : ''} />
                         <span>${escapeHtml(g.label)}</span>
                     </label>
@@ -3149,7 +3230,7 @@ export function openPrintContactSheetModal({
                         </div>
                     </div>
 
-                    <div style="background:#121318;border:1px solid #282c36;border-radius:6px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
+                    <div style="background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
                         <div style="font-size:11px;color:#9da3b0;font-weight:600;">Aperçu Page 1 / ${pages.length} (${p0.paper.widthMm} × ${p0.paper.heightMm} mm)</div>
                         <svg width="${svgW}" height="${Math.min(310, svgH)}" viewBox="0 0 ${svgW} ${svgH}" style="border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,0.55);border:1px solid #353945;">
                             <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="${bgHex}" />
@@ -3463,7 +3544,7 @@ export function openGeoAndPeopleModal({
                             `).join('') : '<div style="font-size:11.5px;color:#7e8494;">Aucune personne identifiée pour le moment.</div>'}
                         </div>
                         ${activePhoto ? `
-                            <div style="background:#151820;border:1px solid #272b36;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+                            <div style="background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;">
                                 <div style="font-size:11.5px;font-weight:600;color:#e6e8ee;">Photo active : ${escapeHtml(activePhoto.fileName)} (${activeFaces.length} région${activeFaces.length > 1 ? 's' : ''})</div>
                                 <div style="display:flex;gap:8px;">
                                     <input type="text" class="form-input" id="face-name-inp" placeholder="Nom de la personne (ex. Clara, Malo…)" style="flex:1;" />
@@ -3492,7 +3573,7 @@ export function openGeoAndPeopleModal({
                     ` : ''}
 
                     ${tab === 'lrcat' ? `
-                        <div style="background:#151820;border:1px solid #272b36;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+                        <div style="background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;">
                             <div style="font-size:12px;font-weight:700;color:#e0a458;">Migration directe d'un catalogue Lightroom Classic (.lrcat)</div>
                             <div style="font-size:11px;color:#b8bcc6;line-height:1.45;">
                                 Lit nativement en lecture seule la base SQLite <code>.lrcat</code> : importe vos photos, notes (★ 1–5), drapeaux Retenue/Rejetée, libellés couleur, collections et recettes de développement (Exposition, Contraste, TSL, Clarté, Grain…).
@@ -3502,7 +3583,7 @@ export function openGeoAndPeopleModal({
                             </div>
                         </div>
 
-                        <div style="background:#151820;border:1px solid #272b36;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+                        <div style="background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;">
                                 <span style="font-size:12px;font-weight:700;color:#eceef4;">Dossiers Surveillés Temps Réel (Auto-Import)</span>
                                 <button class="btn-subtle" id="watch-add-btn">+ Ajouter un dossier surveillé</button>
@@ -3511,7 +3592,7 @@ export function openGeoAndPeopleModal({
                                 Dès qu’un boîtier captif (tethered) ou Nextcloud dépose un nouveau <code>.DNG / .CR3 / .JPG</code>, il apparaît automatiquement dans Kaona Frame.
                             </div>
                             ${watchedFolders.length ? watchedFolders.map((dir) => `
-                                <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:#101218;border:1px solid #242832;border-radius:4px;font-size:11px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:4px;font-size:11px;">
                                     <code style="color:#cfd3de;">${escapeHtml(dir)}</code>
                                     <button class="btn-subtle watch-rm-btn" data-dir="${escapeHtml(dir)}" style="padding:2px 7px;font-size:10px;">Retirer</button>
                                 </div>
@@ -3608,7 +3689,7 @@ export function openSelectAndMaskModal({
                 <button class="btn-subtle" id="modal-close-btn">✕</button>
             </div>
             <div class="modal-body" style="display:grid;grid-template-columns:1fr 290px;gap:14px;max-height:78vh;overflow-y:auto;">
-                <div style="display:flex;flex-direction:column;gap:8px;background:#0b0c10;border:1px solid #262a34;border-radius:6px;padding:10px;align-items:center;justify-content:center;">
+                <div style="display:flex;flex-direction:column;gap:8px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;padding:10px;align-items:center;justify-content:center;">
                     <canvas id="sam-preview-canvas" width="${width}" height="${height}" style="max-width:100%;max-height:56vh;object-fit:contain;cursor:crosshair;border:1px solid #2b2f3a;"></canvas>
                     <div style="font-size:11px;color:#9aa0ae;">
                         Astuce : cliquez directement sur un objet dans l’aperçu pour le segmenter localement en Oklab, ou saisissez un prompt ci-contre (<code>ciel</code>, <code>sujet</code>, <code>végétation</code>, <code>eau</code>…).
@@ -3837,7 +3918,7 @@ export function openHdrMergeModal({
                     Fusionne les expositions bracketées (<code>-2 EV / 0 EV / +2 EV</code>…) en carte de radiance linéaire <strong>32-bit Float</strong> selon Debevec-Malik avec alignement automatique Greg Ward MTB et suppression des fantômes en mouvement.
                 </div>
 
-                <div style="display:flex;flex-wrap:wrap;gap:6px;background:#12141a;border:1px solid #262a35;border-radius:5px;padding:8px;">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:5px;padding:8px;">
                     ${selectedPhotos.slice(0, 9).map((p, idx) => `
                         <span class="badge-pill" style="background:#1c2029;color:#dfe3ec;">
                             #${idx + 1} · ${escapeHtml(p.fileName || p.name || `Pose ${idx + 1}`)}
@@ -3950,7 +4031,7 @@ export function openBatchRenameModal({
                     </div>
                 </div>
 
-                <div style="background:#101218;border:1px solid #262a34;border-radius:5px;padding:8px 10px;max-height:185px;overflow-y:auto;">
+                <div style="background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:5px;padding:8px 10px;max-height:185px;overflow-y:auto;">
                     <div style="font-size:10.5px;font-weight:700;color:#9da3b2;margin-bottom:6px;text-transform:uppercase;">Aperçu en direct (sans collision) :</div>
                     <div id="br-preview-list" style="display:flex;flex-direction:column;gap:4px;font-family:var(--font-mono);font-size:11px;"></div>
                 </div>
@@ -4033,7 +4114,7 @@ export function openCaptureTimeModal({
                         <input type="number" class="form-input" id="ct-secs" value="0" min="-59" max="59" step="1" />
                     </div>
                 </div>
-                <div id="ct-preview-box" style="padding:8px 10px;background:#12151c;border:1px solid #282d3a;border-radius:5px;font-family:var(--font-mono);font-size:11px;color:#d6dae4;"></div>
+                <div id="ct-preview-box" style="padding:8px 10px;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:5px;font-family:var(--font-mono);font-size:11px;color:#d6dae4;"></div>
             </div>
             <div class="modal-footer">
                 <button class="btn-subtle" id="modal-cancel-btn">Annuler</button>
@@ -4147,7 +4228,7 @@ export function openRawFilterModal({
                 <button class="btn-subtle" id="modal-close-btn">✕</button>
             </div>
             <div class="modal-body" style="display:grid;grid-template-columns:1fr 310px;gap:14px;max-height:78vh;overflow:hidden;">
-                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0a0b0e;border:1px solid #252934;border-radius:6px;padding:10px;overflow:hidden;">
+                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--kg-hover,rgba(255,255,255,0.05));border:1px solid var(--kg-line,rgba(255,255,255,0.08));border-radius:6px;padding:10px;overflow:hidden;">
                     <canvas id="rawf-prev-canvas" width="${pw}" height="${ph}" style="max-width:100%;max-height:60vh;object-fit:contain;border:1px solid #2b303d;"></canvas>
                     <div style="font-size:11px;color:#989fae;margin-top:6px;">
                         Smart Filter rééditable à l’infini · Canal Alpha du calque intégralement préservé · Tone Mapping Local Guidé actif

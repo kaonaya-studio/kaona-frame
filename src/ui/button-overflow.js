@@ -110,7 +110,7 @@ const ICON_ONLY_RE = /^\s*([^\p{L}\p{N}\s]{1,3})\s*$/u;
 const GLYPH_HOST_SELECTOR = 'button, .assistants-icon, .k-facet-glyph, .k-cmd-icon, .k-ctx-check, .ps-project-tab-icon, .ps-tool-key';
 
 // Éléments dont seul le pictogramme de tête est remplacé (libellé laissé tel quel, sans ellipse).
-const LEADING_GLYPH_SELECTOR = '.ps-chip-btn, .ps-footer-btn, .ps-mini-icon-btn, .wb-eyedropper-btn, .tree-item-label, .assistants-text strong, .modal-head h3, .modal-head h2, .modal-title, .ps-card-header > span, .ps-mask-tag, .ps-check-row > span, .k-ctx-label, .k-menu-item-label, .modal-body label, .modal-body button, .ps-project-tab-add, .ps-studio-shell label > span, .ps-studio-shell span[style], .ps-studio-shell .ps-check-row span';
+const LEADING_GLYPH_SELECTOR = '.ps-chip-btn, .ps-footer-btn, .ps-mini-icon-btn, .wb-eyedropper-btn, .tree-item-label, .assistants-text strong, .modal-head h3, .modal-head h2, .modal-title, .ps-card-header > span, .ps-mask-tag, .ps-check-row > span, .k-ctx-label, .k-menu-item-label, .preset-name, .modal-body label, .modal-body button, .ps-project-tab-add, .ps-studio-shell label > span, .ps-studio-shell span[style], .ps-studio-shell .ps-check-row span';
 
 function decorateLeadingGlyph(el) {
     if (!el || el.nodeType !== 1 || el.querySelector(':scope > .k-has-svg')) return;

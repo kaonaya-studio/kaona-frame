@@ -158,7 +158,8 @@ jobs:
             echo "Aucun paquet à signer dans dist-release/" >&2
             exit 1
           fi
-          # `.v2.sig` liée à la version du tag seulement (`--no-legacy`).
+          # `.v2.sig` liée à la version du tag (anti-rejeu, v2.3.2+) seulement. Plus de `.sig` v1
+          # (`--no-legacy`) depuis la 2.4.x ; la 2.4.0, publiée avec les deux formats, a servi de passerelle aux 2.3.x.
           # Lancement manuel (branche) : version de package.json.
           version="${GITHUB_REF_NAME#v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || version="$(node -p "require('./package.json').version")"

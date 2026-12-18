@@ -2,12 +2,14 @@
 // Signature Ed25519 des paquets de mise à jour de Kaona Frame.
 //
 // Pour chaque paquet, écrit deux fichiers d'une ligne de 128 caractères hexadécimaux :
-//   - `<paquet>.v2.sig` : signature de
+//   - `<paquet>.v2.sig` (v2.3.2 et suivantes) : signature de
 //     `kaona-darkroom-update:v2:version:<version>:sha256:<empreinte hex du paquet>`. La version est liée à la
-//     signature, et le client refuse toute version qui n'est pas plus récente que la sienne. C'est le format
-//     que vérifie `download_and_launch_update` (src-tauri/src/files.rs), qui télécharge `<url du paquet>.v2.sig`.
-//   - `<paquet>.sig` (format v1, `kaona-darkroom-update:v1:sha256:<empreinte>`) : écrit seulement sans
-//     `--no-legacy`.
+//     signature : un ancien paquet signé ne peut pas être rejoué comme une nouvelle version, et le client
+//     refuse toute version qui n'est pas plus récente que la sienne. C'est le format que vérifie
+//     `download_and_launch_update` (src-tauri/src/files.rs), qui télécharge `<url du paquet>.v2.sig`.
+//   - `<paquet>.sig` (format v1, `kaona-darkroom-update:v1:sha256:<empreinte>`) : seulement pour que les
+//     versions 2.3.1 et antérieures, qui ne connaissent que ce format, puissent passer à la 2.3.2. À retirer
+//     quand plus aucune 2.3.1 ne sera en service (`--no-legacy`).
 //
 // Version signée : `--release-version x.y.z`, sinon celle de package.json (changée le jour de la release par
 // scripts/bump-version.mjs).

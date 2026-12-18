@@ -17,7 +17,7 @@ import { FILM_SHADERS } from '../src/render/film/film-engine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-// Le studio Animate est servi sur une autre origine que Frame (sous Tauri,
+// le studio Animate est servi sur une autre origine que Frame (sous Tauri,
 // le protocole `kaona-create`) ; ici, le même serveur sous le nom `kaona-create.localhost`
 // (Chromium le résout vers la boucle locale), un autre site que `127.0.0.1`.
 let STUDIO_ORIGIN = 'http://kaona-create.localhost';
@@ -143,7 +143,7 @@ function connectCdp(wsUrl) {
                 return reply?.result?.value;
             };
 
-            // Le studio Animate est un cadre d'une autre origine (un autre site,
+            // le studio Animate est un cadre d'une autre origine (un autre site,
             // donc un autre processus) : on s'y attache par sa propre session CDP.
             const studioEvaluate = async (expression, timeoutMs = 8000) => {
                 const end = Date.now() + 20000;
@@ -463,7 +463,7 @@ async function main() {
         console.log('  ✓ 4. Navigation fluide Bibliothèque → Développement → Atelier Calques vérifiée');
 
         // 4b. Kaona Frame : 4 onglets ; Motion (studio ex-Kaona Create) et Sample chargés seulement au clic
-        // Le studio est un cadre d'une AUTRE origine. Frame n'y a plus accès
+        // le studio est un cadre d'une AUTRE origine. Frame n'y a plus accès
         // (contentDocument nul) et le studio n'a plus accès à Frame : on l'inspecte par sa propre session CDP.
         const frameHost = await cdp.evaluate(`
             (async () => {
@@ -592,7 +592,7 @@ async function main() {
         assert.equal(frameResult.parentHost, 'SecurityError', 'le studio n’atteint plus d’objet de Frame');
         assert.equal(frameResult.canOpen, false, 'le studio n’ouvre pas de fenêtre');
         // Navigateur seul : rien de Tauri n'arrive par le parent. L'IPC réel se vérifie dans
-        // l'application (`npm run verify:ipc`).
+        // l'application (`npm run verify:ipc`), où wry injecte `__TAURI_INTERNALS__` sous Windows.
         assert.equal(frameResult.tauri, 'undefined', 'le studio ne reçoit pas __TAURI_INTERNALS__ de Frame');
         // Version web : pas d'écriture directe (l'export passe en mémoire puis par `saveDownload`) ;
         // sous Tauri s'y ajoutent chooseSaveFile et les flux, jamais readLocalFile ni revealInFolder.

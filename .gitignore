@@ -15,3 +15,8 @@ public/create/
 a-lire/
 CLAUDE.local.md
 .claude/
+
+# Adresses des services de ce build : .env.local (modèle .env.example) et la capacité qu'en tire build.rs
+.env.local
+src-tauri/capabilities/services.generated.json
+**/tauri.local.conf.json

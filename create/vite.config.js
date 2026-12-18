@@ -5,6 +5,8 @@ import path from 'node:path';
 
 export default defineConfig({
     base: './',
+    // `.env.local` est à la racine du dépôt (avec celui de Kaona Frame).
+    envDir: path.resolve(import.meta.dirname, '..'),
     plugins: [
         {
             name: 'treat-js-files-as-jsx',

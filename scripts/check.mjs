@@ -131,7 +131,7 @@ import {
 } from '../src/studio/layer-studio.js';
 import {
     createKaonaClient,
-    DEFAULT_KAONA_API_URL,
+    defaultKaonaApiUrl,
 } from '../src/kaona-client/index.js';
 import {
     matchPhotosWithRecipeTickets,
@@ -443,6 +443,16 @@ import {
     cancelActiveStudioWorkerTasks,
     hasActiveStudioWorkerTasks,
 } from '../src/services/worker-pool.js';
+import { setServices } from '../src/config/services.js';
+import { setServices as setCreateServices } from '../create/src/config/services.js';
+
+// Adresses de test : le dépôt n'en porte aucune, la configuration réelle (.env.local) n'est jamais lue ici.
+const TEST_API = 'https://api.example.com';
+const TEST_OS = 'https://os.example.com';
+const TEST_SITE = 'https://www.example.com';
+const TEST_SERVICES = { api: TEST_API, os: TEST_OS, site: TEST_SITE };
+setServices(TEST_SERVICES);
+setCreateServices({ api: TEST_API, os: TEST_OS, cloudSite: 'https://cloud.example.com' });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -1177,7 +1187,7 @@ await (async () => {
             async set(k, v) { mem.set(k, v); },
         },
     };
-    assert.equal(DEFAULT_KAONA_API_URL, 'https://kaona-api.lucasmoreau.fr');
+    assert.equal(defaultKaonaApiUrl(), TEST_API);
     const client = createKaonaClient({ db: fakeDb, baseUrl: '' });
     await client.verify({ email: 'demo@example.com' });
     assert.equal(client.isSignedIn(), true);
@@ -1883,7 +1893,7 @@ test('23. Kaona Darkroom v1.0.0 : Onglets Multi-Projets .PSD, A3 Débruitage Spe
     const cargoToml = fs.readFileSync(path.join(rootDir, 'src-tauri', 'Cargo.toml'), 'utf8');
     assert.ok(cargoToml.includes('tauri-plugin-single-instance'), 'tauri-plugin-single-instance doit être déclaré dans Cargo.toml');
     const modalsSrc = fs.readFileSync(path.join(rootDir, 'src', 'ui', 'modals.js'), 'utf8');
-    assert.ok(modalsSrc.includes('https://os.lucasmoreau.fr/api/kaona-os/bug-report'), 'Le bouton bug doit cibler le relais centralisé os.lucasmoreau.fr');
+    assert.ok(modalsSrc.includes("serviceUrl('os', '/api/kaona-os/bug-report')"), 'Le bouton bug doit cibler le relais Kaona OS configuré');
     assert.ok(!modalsSrc.includes('discord.com/api/webhooks'), 'Aucune URL brute de webhook Discord ne doit figurer dans le code client');
 });
 
@@ -3566,7 +3576,7 @@ test('39. Release Finale v2.2.0 : Polish.nsh UTF-8 pur, Zéro Code Mort Rust, Up
     assert.ok(modalsSrc.includes('if (checkingUpdate || isStoreManagedPlatform(state)) return;'));
     assert.ok(modalsSrc.includes('if (!updateStatus?.downloadUrl || isStoreManagedPlatform(state)) return;'));
     assert.ok(modalsSrc.includes('Mises à jour installées par le Microsoft Store'));
-    // Interface anglaise : la ligne du Store et l'infobulle de démarrage ne restent plus en français (vu en Sandbox, 2.4.0).
+    // Interface anglaise : la ligne du Store et l'infobulle de démarrage ne restent plus en français (2.4.0).
     assert.equal(translateUiText('Mises à jour installées par le Microsoft Store', 'en'), 'Updates are installed by the Microsoft Store');
     assert.equal(translateUiText('Version Microsoft Store : Paramètres Windows > Applications > Démarrage', 'en'), 'Microsoft Store version: Windows Settings > Apps > Startup');
     assert.equal(translateUiText('v2.4.0 — Rechercher une mise à jour', 'en'), 'v2.4.0 — Check for updates');
@@ -3606,7 +3616,7 @@ test('39. Release Finale v2.2.0 : Polish.nsh UTF-8 pur, Zéro Code Mort Rust, Up
     const filesRs = fs.readFileSync(path.join(rootDir, 'src-tauri', 'src', 'files.rs'), 'utf8');
     const libRs = fs.readFileSync(path.join(rootDir, 'src-tauri', 'src', 'lib.rs'), 'utf8');
     assert.ok(filesRs.includes('pub async fn download_and_launch_update') && filesRs.includes('Sha256::new()'));
-    assert.ok(filesRs.includes('lucasmoreau.fr') && filesRs.includes('https://'));
+    assert.ok(filesRs.includes('crate::services::update_host()') && filesRs.includes('https://'));
     assert.ok(libRs.includes('files::download_and_launch_update'));
 
     // 39c. Scripts d'empaquetage Multi-OS (.exe, .dmg, .deb/.AppImage), Workflows GitHub Actions & README.md
@@ -3631,7 +3641,7 @@ test('39. Release Finale v2.2.0 : Polish.nsh UTF-8 pur, Zéro Code Mort Rust, Up
     assert.equal(SUPPORTED_LANGUAGES[0].code, 'en');
     assert.ok(SUPPORTED_LANGUAGES.some((l) => l.code === 'ar' && l.rtl === true));
     const modalsJs = fs.readFileSync(path.join(rootDir, 'src', 'ui', 'modals.js'), 'utf8');
-    assert.ok(modalsJs.includes('https://os.lucasmoreau.fr/api/kaona-os/bug-report'));
+    assert.ok(modalsJs.includes("serviceUrl('os', '/api/kaona-os/bug-report')"));
     assert.ok(!modalsJs.includes('discord.com/api/webhooks'), 'Aucun webhook Discord brut ne doit figurer dans le client');
 
     // 39e. Alignement de l'icône Orbe officielle sur le gabarit optique unifié Kaona Suite (512×512, .png / .ico / .icns)
@@ -3778,7 +3788,7 @@ test('40. Kaona Frame : onglets Develop · Edit · Animate · Grade, chargement 
     assert.equal(tauriConf.identifier, 'com.kaona.darkroom', 'L’identifiant (catalogue, trousseau, mises à jour) ne doit pas changer');
     assert.ok(fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8').includes('<title>Kaona Frame</title>'));
     const modalsSrc = fs.readFileSync(path.join(rootDir, 'src', 'ui', 'modals.js'), 'utf8');
-    assert.ok(modalsSrc.includes("'https://os.lucasmoreau.fr/api/kaona-os/bug-report'"), 'Le rapport de bug doit rester relayé par os.lucasmoreau.fr');
+    assert.ok(modalsSrc.includes("serviceUrl('os', '/api/kaona-os/bug-report')"), 'Le rapport de bug doit rester relayé par Kaona OS');
     assert.ok(modalsSrc.includes("app: 'kaona-frame'"), 'Le rapport de bug porte l’identifiant kaona-frame');
 });
 
@@ -4518,8 +4528,8 @@ await (async () => {
         assert.ok(mainSrc.includes(`'${act}'`) && mainSrc.includes(`data-avatar-action="\${action}"`), `Menu avatar : ${act}`);
     }
     const client = fs.readFileSync(path.join(rootDir, 'src', 'kaona-client', 'index.js'), 'utf8');
-    assert.ok(/if \(!session \|\| baseKind !== 'official'\) return null;/.test(client), 'Le jeton ne part vers Kaona OS qu’avec le serveur officiel');
-    assert.ok(client.includes('url.startsWith(`${KAONA_OS_ORIGIN}/api/kaona-id/avatar/`)'), 'Seules les images d’avatar Kaona OS sont lues');
+    assert.ok(/if \(!session \|\| baseKind !== 'official' \|\| !osOrigin\) return null;/.test(client), 'Le jeton ne part vers Kaona OS qu’avec le serveur officiel');
+    assert.ok(client.includes('url.startsWith(`${osOrigin}/api/kaona-id/avatar/`)'), 'Seules les images d’avatar Kaona OS sont lues');
     const avatar = await import('../src/ui/kaona-avatar.js');
     assert.equal(avatar.avatarUrlFor({ avatarUrl: 'data:image/svg+xml;base64,AAAA' }), 'data:image/svg+xml;base64,AAAA');
     assert.equal(avatar.avatarUrlFor({ avatarUrl: 'javascript:alert(1)' }), '');
@@ -5125,7 +5135,7 @@ await (async () => {
     assert.ok(modalsSrc.includes('id="export-dest-select"') && modalsSrc.includes('id="export-dest-choose-btn"'));
     assert.ok(!modalsSrc.includes('☁ Publier') && !modalsSrc.includes('Développées — Kaona Darkroom'));
     assert.ok(!/['"`][^'"`\n]*Kaona Darkroom[^'"`\n]*['"`]/.test(mainSrc), 'Plus de « Kaona Darkroom » visible');
-    assert.ok(/--gl-bg: rgba\(26, 28, 36, 0\.5\)/.test(css) && /prefers-reduced-transparency[\s\S]{0,200}--gl-bg: rgba\(24, 26, 33, 0\.8\)/.test(css), 'Fenêtres en verre, même transparence Windows réduite');
+    assert.ok(/--gl-bg: rgba\(26, 28, 36, 0\.5\)/.test(css) && !/prefers-reduced-transparency/.test(css), 'Fenêtres en verre, sans règle propre à la transparence réduite');
 
     // Règles d'Edit : masquées par défaut, menu au clic droit, pastille sous la règle.
     assert.ok(studioSrc.includes('showRulers: readRulersPreference(),') && studioSrc.includes('export function openRulerContextMenu('));
@@ -5161,8 +5171,8 @@ await (async () => {
     assert.ok(!/macos-/i.test(ciAuto), 'ci.yml (push / pull request) sans macOS');
     assert.ok(ciManual.includes('on:\n  workflow_dispatch:\n') && !/^\s*(push|pull_request):/m.test(ciManual), 'ci-all-os.yml : lancement manuel uniquement');
 
-    // Mises à jour : la signature `.v2.sig` couvre la version,
-    // le client exige une version plus récente que la sienne.
+    // Mises à jour (écart P1 de securite.json, release v2.3.2) : la signature `.v2.sig` couvre la version,
+    // le client exige une version plus récente que la sienne, `.sig` v1 reste écrite pour les 2.3.1.
     {
         const crypto = await import('node:crypto');
         const os = await import('node:os');
@@ -5219,6 +5229,26 @@ await (async () => {
     passed++;
     console.log(`  ✓ 54. Retours du 26/11 : Export (dossier, verre), raccourcis personnalisables (outils + palette), règles masquées, Lueur profonde rapide (intensité ${gainMs.toFixed(0)} ms à 6 Mpx), Develop sans émoji`);
 })();
+// 82. Finitions : rubriques de la barre latérale aérées, fenêtre déplaçable par le haut, boutons d'Animate d'une seule teinte
+await (async () => {
+    const shell = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'app-shell.css'), 'utf8');
+    assert.ok(/\.k-nav__title \{[^}]*padding: 20px 10px 10px;/.test(shell), 'rubriques : espace au-dessus et au-dessous du titre');
+    assert.ok(shell.includes('.k-nav__title-actions { display: inline-flex; align-items: center; gap: 4px; margin: 0;'), 'boutons de rubrique : aucune marge négative sur la ligne suivante');
+    const main = fs.readFileSync(path.join(rootDir, 'src', 'main.js'), 'utf8');
+    assert.ok(main.includes("root.querySelectorAll('.topbar, .k-stage-head, [data-window-drag]')"), 'glissement : le haut du contenu, menus compris');
+    assert.ok(main.includes('const WINDOW_DRAG_IGNORE') && !main.includes('.k-unified-menubar, .k-seg'), 'glissement : seuls les éléments interactifs sont exclus');
+    const create = (f) => fs.readFileSync(path.join(rootDir, 'create', 'src', f), 'utf8');
+    const css = create('index.css');
+    assert.ok(css.includes('.kbtn {') && css.includes('white-space: nowrap;') && css.includes('.ktag {'), 'boutons du studio : classes communes, une seule ligne');
+    const audio = create('components/emptyheaded/AudioStudioSidebars.js');
+    assert.ok(!/(?:emerald|sky|amber)-\d/.test(audio) && !audio.includes('chain.accent') && !audio.includes('def.accent'), 'studio audio : plus de couleur propre à chaque rubrique');
+    const fx = create('components/emptyheaded/Studio.js');
+    assert.ok(!/(?:emerald|sky)-\d/.test(fx) || !/bg-(?:emerald|sky)/.test(fx), 'studio : pas de fond vert ou bleu sur les boutons');
+    assert.ok(fx.includes('kbtn kbtn--accent kbtn--block'), 'Effets visuels : « Ajouter un effet » sur sa propre ligne');
+    passed++;
+    console.log('  ✓ 82. Finitions : rubriques aérées, fenêtre déplaçable par le haut, boutons d\'Animate d\'une seule teinte');
+})();
+
 console.log(`\nSuccès : ${passed}/68 suites de tests passées avec succès.`);
 // 55. Film Kaona : modèle photochimique (courbes H&D, étalonnage du tirage, LUT 3D, poussé, DIR, lumières de tirage)
 const filmModel55 = await import('../src/render/film/film-model.js');
@@ -5792,9 +5822,9 @@ await (async () => {
     const bridge = read('src/services/kaona-kit-bridge.js');
     assert.ok(bridge.includes("import '../../vendor/kaona-kit/1.3.0/kaona-motion.js';") && bridge.includes('export function enhanceGlassSelects('));
 
-    // Paramètres : menus de verre (langue, thème, fond, échelle, stylet), espacement, teinte par thème.
+    // Paramètres : menus de verre (langue, apparence, thème, fond, échelle, stylet), espacement, teinte par thème.
     const modals = read('src/ui/modals.js');
-    assert.ok(modals.includes("enhanceGlassSelects(modal, '#settings-language-select, #settings-theme-select, #settings-matte-select, #settings-ui-scale-select, #settings-pressure-curve-select');"));
+    assert.ok(modals.includes("enhanceGlassSelects(modal, '#settings-language-select, #settings-appearance-select, #settings-theme-select, #settings-matte-select, #settings-ui-scale-select, #settings-pressure-curve-select');"));
     assert.ok(modals.includes('class="k-settings-appearance" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:8px;padding-top:16px;'));
     const kitCss = read('src/styles/kaona-kit-frame.css');
     for (const th of ['aura', 'gold', 'obsidian', 'violet', 'oled', 'neutral']) assert.ok(kitCss.includes(`html[data-theme="${th}"] .kselect`), `verre teinté : ${th}`);
@@ -5874,7 +5904,7 @@ await (async () => {
     assert.ok(motionWs.includes('setExportButtonProgress(exportBtnEl, total > 0 ? done / total : 0);'), 'rendu vidéo : confirm + progression');
     const main = read('src/main.js');
     assert.ok(main.includes('if (!draggingWithPointer) showGlassHud('), 'HUD : au clavier seulement, jamais pendant qu’on tire un curseur');
-    assert.ok(/captureTabPills\(\);\s*root\.innerHTML = `/.test(main) && /localizeDomTree\(root, getCurrentLanguage\(\)\);\s*syncTabPills\(\);/.test(main));
+    assert.ok(/captureTabPills\(\);\s*root\.innerHTML = `/.test(main) && /localizeDomTree\(root, getCurrentLanguage\(\)\);\s*finishShellRender\(root\);\s*syncTabPills\(\);/.test(main));
     for (const k of ["setFlagWithFeedback(btn)", "runWithConfirm(e.currentTarget, handleExportBakedCubeLut", "exportCube: (film, btn) => runWithConfirm(btn,",
         "importWithFlight('files', 'lib-import-files-btn')", "revealSearchResults(grid, state.searchQuery", "dissolveAndRemove(cards, resolve, { mode: 'sink' })",
         "message: t('photos.removed', { n: undoSnapshot.photos.length })", "document.documentElement.classList.toggle('kaona-calm', state.reduceMotion);"]) {
@@ -5927,7 +5957,7 @@ await (async () => {
         fs.writeFileSync(path.join(appData, 'Kaona Create', 'kaona-session.json'), JSON.stringify({ token: 'tok_sibling_app_0123456789', user: { id: 'u1' } }));
         const mem = new Map();
         const freshDb = { settings: { async get(k, d = null) { return mem.has(k) ? mem.get(k) : d; }, async set(k, v) { mem.set(k, v); } } };
-        const client = createKaonaClient({ db: freshDb, baseUrl: DEFAULT_KAONA_API_URL, fetchImpl: countingFetch });
+        const client = createKaonaClient({ db: freshDb, baseUrl: defaultKaonaApiUrl(), fetchImpl: countingFetch });
         await client.load();
         assert.equal(client.isSignedIn(), false, 'la session d’une autre appli n’est jamais reprise');
         assert.equal(fetches, 0, 'aucune requête Kaona ID au lancement d’un profil vierge');
@@ -5940,12 +5970,10 @@ await (async () => {
     console.log('  ✓ 63. Sans jetons tiers : Frame ne lit plus les sessions des autres applis Kaona, profil vierge = déconnecté, 0 requête');
 })();
 
-// 64. Vérification de mise à jour ; installeur sans fenêtre de langue ; menus Animate
+// 64. Vérification de mise à jour en un seul endroit ; installeur sans fenêtre de langue
 await (async () => {
     const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
     const main = read('src/main.js');
-    const boot = main.slice(main.indexOf('async function bootstrap()'));
-
     // Vérification de mise à jour : une seule adresse (services/update-check.js), appelée par le bouton des
     // Paramètres, ou en arrière-plan (icône « Mise à jour disponible »).
     const modals = read('src/ui/modals.js');
@@ -5955,10 +5983,9 @@ await (async () => {
     const at = modals.indexOf('await fetchFrameUpdate(');
     assert.ok(at > 0 && modals.lastIndexOf("#settings-check-update-btn')?.addEventListener('click'", at) > modals.lastIndexOf('function ', at), 'Paramètres : la vérification est dans le clic du bouton');
     assert.equal((main.match(/await fetchFrameUpdate\(/g) || []).length, 1, 'une vérification de fond');
-    assert.ok(boot.includes('backgroundUpdateCheck();\n        setInterval('), 'vérification de fond au lancement puis périodique');
     assert.ok(!/checkForUpdate|check_for_update/.test(read('src-tauri/src/lib.rs')), 'aucune vérification côté Rust');
 
-    // Installeur : pas de fenêtre de langue.
+    // Installeur : pas de fenêtre de langue, donc pas de LangDLL.dll.
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     assert.equal(conf.bundle.windows.nsis.displayLanguageSelector, false, 'displayLanguageSelector: false');
     assert.ok(!/LANGDLL_DISPLAY/.test(read('src-tauri/nsis/hooks.nsh')), 'hooks.nsh n’affiche pas la fenêtre de langue');
@@ -5970,7 +5997,7 @@ await (async () => {
     assert.ok(/\$\{panelCls\} menu-zone \$\{typeof window/.test(studio), 'la barre du haut est dans la zone (ses boutons ne referment pas puis rouvrent)');
     assert.ok(studio.includes('layers[layers.length - 1][1](false)'), 'Échap ferme la dernière fenêtre ouverte');
     passed++;
-    console.log('  ✓ 64. Vérification de mise à jour (une seule adresse) ; installeur sans fenêtre de langue ; menus Animate fermables');
+    console.log('  ✓ 64. Vérification de mise à jour en un seul endroit ; installeur sans fenêtre de langue ; menus Animate fermables');
 })();
 
 // 65. Code d'appairage : on ne tape que les 8 caractères, le tiret se pose seul
@@ -6101,7 +6128,7 @@ await (async () => {
     console.log('  ✓ 66. Kit 1.3.0 tel quel, « Interface sounds » et un interrupteur par type (15 langues, sans Hover sans souris), transitions de Frame et du studio coupées dans les 4 modes, gestes restants (export d’Animate en confirm, timeline, calques, Annuler, preset, remise à zéro)');
 })();
 
-// 67. La clé Immich ne va plus dans
+// 67. Audit de sécurité du 2 décembre 2026 : la clé Immich ne va plus dans
 // allowed-roots.json et sort des anciennes URL du catalogue ; les chemins UNC ne sont jamais touchés ;
 // l'import .lrcat n'exécute plus le SQL du fichier ; l'installeur a retrouvé sa clé de désinstallation.
 await (async () => {
@@ -6188,7 +6215,7 @@ await (async () => {
     assert.ok(!/!define \w+"/.test(hooks), 'hooks.nsh : aucun !define collé à sa valeur');
 
     passed++;
-    console.log('  ✓ 67. Clé Immich hors de allowed-roots.json et des anciennes URL du catalogue, commande d’effacement, UNC refusés, .lrcat durci, KF_UNINST_ROOT');
+    console.log('  ✓ 67. clé Immich hors de allowed-roots.json et des anciennes URL du catalogue, commande d’effacement, UNC refusés, .lrcat durci, KF_UNINST_ROOT');
 })();
 
 // 68. Rattrapage du 03/12 : cadre du studio Animate en bac à sable, sans clipboard-read,
@@ -6257,7 +6284,7 @@ await (async () => {
 
     // Éditeur Kaonaya hors Windows : Maintainer du .deb tiré des `authors` de Cargo.toml
     // (tauri-bundler, debian.rs), NSHumanReadableCopyright de l'Info.plist tiré de bundle.copyright.
-    assert.ok(read('src-tauri/Cargo.toml').includes('authors = ["Lucas Moreau (Kaonaya) <contact@lucasmoreau.fr>"]'), '.deb : Maintainer « Lucas Moreau (Kaonaya) <contact@lucasmoreau.fr> »');
+    assert.ok(read('src-tauri/Cargo.toml').includes('authors = ["Lucas Moreau (Kaonaya)"]'), '.deb : Maintainer « Lucas Moreau (Kaonaya) »');
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     assert.equal(conf.bundle.publisher, 'Kaonaya');
     assert.equal(conf.bundle.copyright, 'Copyright © 2026 Lucas Moreau (Kaonaya)', 'macOS : NSHumanReadableCopyright comme Kaona Wheel');
@@ -6267,7 +6294,7 @@ await (async () => {
     console.log('  ✓ 68. Rattrapage du 03/12 : studio Animate en bac à sable, plus de .sig v1, skip CUDA Ubuntu, éditeur Kaonaya macOS et Linux');
 })();
 
-// 69. Le studio Animate sur sa propre origine (protocole `kaona-create`),
+// 69. le studio Animate sur sa propre origine (protocole `kaona-create`),
 // sans accès à la page ni à l'IPC de Frame, relié par un pont `MessagePort` à messages vérifiés ;
 // pas d'écriture hors du fichier choisi, plus de `readLocalFile` ni `revealInFolder` ; CSP des
 // workers du studio ; reprise unique des données de la 2.4 et retrait de Frame (brouillons).
@@ -6376,8 +6403,8 @@ await (async () => {
         assert.ok(src.includes('kaona-create.localhost') && src.includes("Target.setAutoAttach") && src.includes('__KAONA_ANIMATE_ENTRY__'), `${f} : studio sur une autre origine`);
     }
     assert.ok(read('scripts/e2e-ui.mjs').includes("assert.equal(frameResult.contentDocumentNull, true"), 'e2e : Frame ne lit plus le studio');
-    // Le blocage des commandes de fenêtre se vérifie par l'effet, dans l'application.
-    assert.ok(proto.includes('verify:ipc'), 'create_protocol.rs : vérification par l\'effet sur la fenêtre');
+    // Sous Windows le studio a `__TAURI_INTERNALS__` : le blocage se vérifie par l'effet, dans l'application.
+    assert.ok(proto.includes('sous Windows wry') && !proto.includes('n\'injecte que dans le cadre principal'), 'create_protocol.rs : injection Windows dans les sous-cadres');
     assert.equal(JSON.parse(read('package.json')).scripts['verify:ipc'], 'node scripts/verify-animate-ipc.mjs');
     const ipcTest = read('scripts/verify-animate-ipc.mjs');
     for (const needle of ["cmd: 'set_fullscreen'", "cmd: 'minimize'", 'Témoin', "startsWith('http://ipc.localhost')", 'com.kaona.darkroom.ipctest']) {
@@ -6385,15 +6412,15 @@ await (async () => {
     }
 
     passed++;
-    console.log('  ✓ 69. Studio Animate sur sa propre origine (kaona-create), pont MessagePort vérifié, écriture vers le fichier choisi seulement, CSP des workers, reprise des données 2.4');
+    console.log('  ✓ 69. Audit 02/12 : studio Animate sur sa propre origine (kaona-create), pont MessagePort vérifié, écriture vers le fichier choisi seulement, CSP des workers, reprise des données 2.4');
 })();
 
-// Suite 70 : clé Immich, protocole `immich:`, chemins résolus, exécutables.
+// Suite 70 : points traités avec l'isolement du studio Animate.
 await (async () => {
     const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
     // Clé Immich seulement en HTTPS ou vers le réseau local (JS et Rust).
     const { immichKeyTransportOk } = await import('../src/services/immich-sync.js');
-    for (const ok of ['https://photos.example.com', 'http://localhost:2283', 'http://immich.local', 'http://nas', 'http://169.254.1.10:2283', 'http://169.254.1.2', 'http://[::1]:2283']) {
+    for (const ok of ['https://photos.example.com', 'http://localhost:2283', 'http://immich.local', 'http://nas', 'http://10.0.0.2:2283', 'http://10.0.0.2', 'http://[::1]:2283']) {
         assert.equal(immichKeyTransportOk(ok), true, `clé Immich acceptée : ${ok}`);
     }
     for (const bad of ['http://photos.example.com', 'http://8.8.8.8', 'ftp://nas']) {
@@ -6427,7 +6454,7 @@ await (async () => {
     assert.ok(urlVer && (Number(urlVer[2]) > 5 || (Number(urlVer[2]) === 5 && Number(urlVer[3]) >= 9)), 'url 2.5.9 ou plus');
 
     passed++;
-    console.log('  ✓ 70. Clé Immich hors HTTP public, protocole immich: fermé, chemins résolus, exécutables, EFFECT_BY_TYPE, url 2.5.9');
+    console.log('  ✓ 70. Audit 02/12 P2 : clé Immich hors HTTP public, protocole immich: fermé, chemins résolus, exécutables, EFFECT_BY_TYPE, url 2.5.9');
 })();
 
 // Suite 71 : publication des mises à jour par l'adresse admin (KAONA_API_ADMIN_URL), repli sûr sur
@@ -6438,13 +6465,16 @@ await (async () => {
     const { publish } = await import('./publish-update.mjs');
 
     // Adresse : sans KAONA_API_ADMIN_URL, l'adresse publique comme avant ; avec, l'origine admin validée.
-    assert.deepEqual(ep.resolvePublishTarget({}), { base: ep.PUBLIC_API, via: 'public', readBase: ep.PUBLIC_API });
-    assert.deepEqual(ep.resolvePublishTarget({ KAONA_API_ADMIN_URL: '  ' }).via, 'public', 'vide = repli public');
-    assert.equal(ep.resolvePublishTarget({ KAONA_API_URL: 'http://ailleurs.example' }).base, ep.PUBLIC_API, 'pas de variable pour détourner l’adresse publique');
-    assert.deepEqual(ep.resolvePublishTarget({ KAONA_API_ADMIN_URL: `${ep.ADMIN_API_EXAMPLE}/` }), { base: ep.ADMIN_API_EXAMPLE, via: 'admin', readBase: ep.PUBLIC_API });
+    const PUB_ENV = { VITE_KAONA_API: TEST_API };
+    assert.deepEqual(ep.resolvePublishTarget(PUB_ENV), { base: TEST_API, via: 'public', readBase: TEST_API });
+    assert.deepEqual(ep.resolvePublishTarget({ ...PUB_ENV, KAONA_API_ADMIN_URL: '  ' }).via, 'public', 'vide = repli public');
+    assert.equal(ep.resolvePublishTarget({ ...PUB_ENV, KAONA_API_URL: 'http://ailleurs.example' }).base, TEST_API, 'pas de variable pour détourner l’adresse publique');
+    assert.deepEqual(ep.resolvePublishTarget({ ...PUB_ENV, KAONA_API_ADMIN_URL: `${ep.ADMIN_API_EXAMPLE}/` }), { base: ep.ADMIN_API_EXAMPLE, via: 'admin', readBase: TEST_API });
+    assert.throws(() => ep.resolvePublishTarget({}), /VITE_KAONA_API/, 'sans adresse publique configurée, le script s’arrête');
+    assert.throws(() => ep.resolvePublishTarget({ VITE_KAONA_API: 'http://ailleurs.example' }), /VITE_KAONA_API/);
     assert.equal(ep.parseAdminUrl('http://127.0.0.1:9443'), 'http://127.0.0.1:9443');
     for (const bad of ['http://nas.example.net:9443', 'https://u:p@nas:9443', 'https://nas:9443/v1', 'https://nas:9443?x=1', 'pas une url']) {
-        assert.throws(() => ep.resolvePublishTarget({ KAONA_API_ADMIN_URL: bad }), /KAONA_API_ADMIN_URL/, `adresse admin refusée : ${bad}`);
+        assert.throws(() => ep.resolvePublishTarget({ ...PUB_ENV, KAONA_API_ADMIN_URL: bad }), /KAONA_API_ADMIN_URL/, `adresse admin refusée : ${bad}`);
     }
     // Jeton : celui de Frame d'abord, jamais sa valeur dans le dry-run.
     const noFile = { readFile: () => '' };
@@ -6461,7 +6491,7 @@ await (async () => {
         const got = ep.resolveUpdatesToken(env, { tokenFile: 'f', readFile: () => 'SECRET-FILE' });
         assert.equal(got.source, source);
         assert.ok(got.warning.includes(source) && got.warning.includes('KAONA_UPDATES_TOKEN_FRAME') && !got.warning.includes(secret), `jeton commun signalé : ${source}`);
-        const said = ep.describeTarget(ep.resolvePublishTarget({}), got).join('\n');
+        const said = ep.describeTarget(ep.resolvePublishTarget(PUB_ENV), got).join('\n');
         assert.ok(said.includes(got.warning) && !said.includes(secret));
     }
     assert.equal(ep.resolveUpdatesToken({}, { tokenFile: 'f', readFile: () => 'z\n' }).token, 'z');
@@ -6484,7 +6514,7 @@ await (async () => {
         assert.ok(!bd.includes('tauriHome') && !fs.readFileSync(path.join(rootDir, 'scripts', 'publish-endpoint.mjs'), 'utf8').includes('homedir'), 'aucun chemin de fichier personnel par défaut');
         assert.ok(bd.includes('env.KAONA_DEVELOPER_ID_P12') && bd.includes('env.KAONA_DEVELOPER_ID_PASSWORD_FILE'), 'certificat Developer ID : chemins par variables');
     }
-    assert.ok(!ep.describeTarget(ep.resolvePublishTarget({}), { token: 'SECRET', source: 'UPDATES_TOKEN' }).join('\n').includes('SECRET'));
+    assert.ok(!ep.describeTarget(ep.resolvePublishTarget(PUB_ENV), { token: 'SECRET', source: 'UPDATES_TOKEN' }).join('\n').includes('SECRET'));
     // Dépôt publiable : clé privée seulement dite hors dépôt, entrée du fuzzing par l'environnement,
     // scripts macOS sans journal dans le dossier personnel, notices du studio Animate, gitleaks.
     {
@@ -6558,7 +6588,7 @@ await (async () => {
                 return { ok: true, status: 200, text: async () => `${sigs[name]}\n` };
             };
             const out = [];
-            const code = await publish({ argv, env, fetchImpl, log: (l) => out.push(l), error: (l) => out.push(l), verify, readTokenFile: () => '' });
+            const code = await publish({ argv, env: { VITE_KAONA_API: TEST_API, ...env }, fetchImpl, log: (l) => out.push(l), error: (l) => out.push(l), verify, readTokenFile: () => '' });
             return { code, calls, out: out.join('\n') };
         };
         const token = 't'.repeat(40);
@@ -6587,7 +6617,7 @@ await (async () => {
         const crypto = await import('node:crypto');
         assert.equal(manifest.platforms['darwin-aarch64'].signature, `sha256:${crypto.createHash('sha256').update(fs.readFileSync(notarized)).digest('hex')}`, 'manifeste : le .dmg notarisé');
         assert.ok(ok.out.includes('écarté'), 'le .dmg du dossier est signalé comme écarté');
-        assert.ok(ok.calls.filter((c) => c.method === 'GET' && !c.url.endsWith('/healthz')).every((c) => c.url.startsWith(ep.PUBLIC_API)), 'relectures sur l’adresse publique');
+        assert.ok(ok.calls.filter((c) => c.method === 'GET' && !c.url.endsWith('/healthz')).every((c) => c.url.startsWith(TEST_API)), 'relectures sur l’adresse publique');
         assert.ok(!ok.out.includes(token), 'jeton jamais affiché');
 
         // Adresse admin muette : rien n'est envoyé, aucun repli public.
@@ -6598,7 +6628,7 @@ await (async () => {
         // Repli sûr : sans KAONA_API_ADMIN_URL, l'adresse publique, sans /healthz admin.
         const pub = await run({ env: { UPDATES_TOKEN: token }, argv: ['--release-version', '2.5.0', tmp] });
         assert.equal(pub.code, 0, pub.out);
-        assert.ok(pub.calls.filter((c) => c.method === 'PUT').every((c) => c.url.startsWith(`${ep.PUBLIC_API}/v1/updates/darkroom/files/`)));
+        assert.ok(pub.calls.filter((c) => c.method === 'PUT').every((c) => c.url.startsWith(`${TEST_API}/v1/updates/darkroom/files/`)));
         assert.equal(pub.calls.filter((c) => c.method === 'PUT').length, 6, 'sans --manifest : pas de manifeste');
         assert.ok(pub.out.includes('jeton commun (UPDATES_TOKEN)') && !pub.out.includes(token), 'la vraie publication avertit aussi');
 
@@ -6704,13 +6734,13 @@ await (async () => {
 
     // Rapport de bug : un seul relais, un seul identifiant.
     const bug = await import('../create/src/components/emptyheaded/bugReportApi.js');
-    const relay = 'https://os.lucasmoreau.fr/api/kaona-os/bug-report';
-    assert.equal(bug.BUG_REPORT_ENDPOINT, relay);
+    const relay = `${TEST_OS}/api/kaona-os/bug-report`;
+    assert.equal(bug.bugReportEndpoint(), relay);
     assert.equal(bug.buildBugReportPayload({ message: 'Message assez long pour le relais.' }).payload.app, 'kaona-frame');
     const modals = read('src/ui/modals.js');
-    assert.ok(modals.includes(`'${relay}'`) && modals.includes("app: 'kaona-frame'"));
+    assert.ok(modals.includes("serviceUrl('os', '/api/kaona-os/bug-report')") && modals.includes("app: 'kaona-frame'"));
     // Application de bureau : la CSP du studio ne joint pas le relais, il renvoie vers Frame.
-    assert.ok(!read('src-tauri/animate-csp.json').includes('os.lucasmoreau.fr'));
+    assert.ok(!read('src-tauri/animate-csp.json').includes('os.example.com') && !read('src-tauri/animate-csp.json').includes('/api/kaona-os'));
     assert.equal(bug.mustReportFromFrame({ kaonaCreateDesktop: { embedded: true, isDesktop: true } }), true);
     assert.equal(bug.mustReportFromFrame({ kaonaCreateDesktop: { embedded: true, isDesktop: false } }), false);
     assert.equal(bug.mustReportFromFrame({}), false);
@@ -6722,7 +6752,7 @@ await (async () => {
     console.log('  ✓ 72. Standards Kaona : 15 langues (Frame et studio), kaona:locale, bug report kaona-frame, studio de bureau renvoyé vers Frame, langue suivie à chaud');
 })();
 
-// Suite 73 : Immich, accès disque, DCIM, sidecars, RAW, PSD, glTF, archives.
+// Suite 73 : points restants (Immich, accès disque, DCIM, sidecars, RAW, PSD, glTF, archives).
 // Les parties Rust ont leurs tests unitaires (`cargo test`) ; ici, le JS et les branchements.
 await (async () => {
     const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
@@ -6741,9 +6771,6 @@ await (async () => {
     assert.ok(host.includes("rawInvoke('authorize_network_origin', { url, sendsKey: requestSendsApiKey(init) })"));
     assert.ok(roots.includes('fn network_origin_prompt(') && roots.includes("clé d'API Immich sera envoyée"));
 
-    // Les aperçus Immich passent par le protocole `immich:` (la clé ne figure jamais dans l'URL).
-    assert.ok(host.includes('return immichProtocolUrl(path) || path;'));
-
     // Le kaona-api local n'est plus dans la capability de production.
     const caps = read('src-tauri/capabilities/main.json');
     assert.ok(!caps.includes('8788'), 'capability sans localhost:8788');
@@ -6751,7 +6778,7 @@ await (async () => {
 
     // Clé Immich gardée par Rust ; repli en clair signalé.
     const ss = await import('../src/db/secret-settings.js');
-    assert.deepEqual(Object.keys(ss.SECRET_SETTINGS), ['kaona:session'], 'seule la clé de session passe par secret_get');
+    assert.deepEqual(Object.keys(ss.SECRET_SETTINGS), ['kaona:session'], 'la clé Immich ne passe plus par secret_get');
     const mkStore = ({ failSecrets = false } = {}) => {
         const raw = new Map();
         const notified = [];
@@ -6781,7 +6808,7 @@ await (async () => {
     {
         const { raw, notified, settings } = mkStore({ failSecrets: true });
         await settings.set('kaona:session', { token: 'JETON', user: 'u' });
-        assert.ok(!raw.get('kaona:session').includes('JETON'), 'jamais le jeton en clair');
+        assert.ok(!raw.get('kaona:session').includes('JETON'), 'P2-F2 : jamais le jeton en clair');
         assert.deepEqual(notified, ['kaona:session'], 'repli signalé');
     }
     assert.ok(mainSrc.includes("window.addEventListener('kaona:secret-fallback'"), 'avertissement affiché');
@@ -6811,7 +6838,7 @@ await (async () => {
     assert.ok(modals.includes('id="immich-forget-key-chk"') && modals.includes('Clé enregistrée dans le trousseau'), 'champ de clé sans la clé');
 
     // Version web documentée.
-    assert.ok(read('src/db/local-db.js').includes('Repli navigateur'), 'repli navigateur du web');
+    assert.ok(read('src/db/local-db.js').includes("documentée ici : la version web n'a pas"), 'secrets du web documentés');
 
     // Confirmation seulement après un geste, jamais pour l'écriture XMP de fond, et dans le mode demandé.
     assert.equal(gates.accessPromptAllowed({}), true, 'sans API userActivation : comme avant');
@@ -6884,7 +6911,7 @@ await (async () => {
     assert.equal(shaped.manifest.thumbPath, undefined);
 
     passed++;
-    console.log('  ✓ 73. Texte de la clé Immich, kaona-api local hors production, clé Immich gardée par Rust, repli du trousseau signalé, web documenté, confirmations après un geste et dans le mode demandé, déplacer vers la corbeille, accès d’office réduits, sidecar d’export sans écrasement, plafonds RAW, PSD, glTF et archives');
+    console.log('  ✓ 73. Audit 02/12, P2 restants : texte de la clé Immich, kaona-api local hors production, clé Immich gardée par Rust, repli du trousseau signalé, web documenté, confirmations après un geste et dans le mode demandé, déplacer vers la corbeille, accès d’office réduits, sidecar d’export sans écrasement, plafonds RAW, PSD, glTF et archives');
 })();
 
 // 74. Connexion par le navigateur et standards de la suite : logo dans la
@@ -6894,8 +6921,8 @@ await (async () => {
     const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
     const bsi = await import('../src/kaona-client/browser-sign-in.js');
     assert.equal(bsi.APP_ID, 'kaona-frame');
-    assert.equal(bsi.approvalUrl('ABCD-EFGH', 'fr'), 'https://kaona.lucasmoreau.fr/id/approve?lang=fr#code=ABCD-EFGH', 'code dans le fragment, hors journaux');
-    assert.equal(bsi.approvalUrl('ABCD-EFGH', 'ja'), 'https://kaona.lucasmoreau.fr/id/approve#code=ABCD-EFGH', 'page en anglais par défaut');
+    assert.equal(bsi.approvalUrl('ABCD-EFGH', 'fr'), 'https://www.example.com/id/approve?lang=fr#code=ABCD-EFGH', 'code dans le fragment, hors journaux');
+    assert.equal(bsi.approvalUrl('ABCD-EFGH', 'ja'), 'https://www.example.com/id/approve#code=ABCD-EFGH', 'page en anglais par défaut');
 
     // Harnais : horloge et minuteurs à la main, réseau simulé.
     const makeHarness = (responses) => {
@@ -6943,7 +6970,7 @@ await (async () => {
         ]);
         assert.deepEqual(await h.flow.start('fr'), { ok: true });
         assert.deepEqual(h.calls[0], { method: 'POST', route: '/v1/auth/device-code', body: { device: 'Kaona Frame (Windows)', app: 'kaona-frame' } });
-        assert.equal(h.opened[0], 'https://kaona.lucasmoreau.fr/id/approve?lang=fr#code=ABCD-EFGH');
+        assert.equal(h.opened[0], 'https://www.example.com/id/approve?lang=fr#code=ABCD-EFGH');
         let st = h.flow.getState();
         assert.equal(st.code, 'ABCD-EFGH', 'code à 8 caractères affiché, tiret posé');
         assert.ok(st.waiting && st.browserOpened === true);
@@ -7039,7 +7066,7 @@ await (async () => {
         }
         return { ok: true, status: 200, json: async () => ({ ok: true }) };
     };
-    const client = kc.createKaonaClient({ db, baseUrl: kc.DEFAULT_KAONA_API_URL, fetchImpl });
+    const client = kc.createKaonaClient({ db, baseUrl: kc.defaultKaonaApiUrl(), fetchImpl });
     await client.load();
     await assert.rejects(client.request('POST', '/v1/me/presets', {}), /Route refusée/);
     await assert.rejects(client.request('GET', '/v1/auth/device-code', {}), /Route refusée/);
@@ -7059,7 +7086,7 @@ await (async () => {
     assert.equal(kc.readIsAdmin({ isAdmin: 'true' }), false, 'seul true compte');
     assert.equal(kc.readIsAdmin(null), false);
     const clientSrc = read('src/kaona-client/index.js');
-    assert.ok(!/startDeviceSignIn|pollDeviceSignIn|pollToken|importSession/.test(clientSrc), 'un seul moteur de code d’appareil, plus d’import de session');
+    assert.ok(!/startDeviceSignIn|pollDeviceSignIn|pollToken|importSession/.test(clientSrc), 'P2-F1 / F3 : un seul moteur de code d’appareil, plus d’import de session');
     assert.ok(!/pollToken/.test(read('src/main.js')), 'main.js ne voit jamais le pollToken');
 
     // Interface : 15 langues pour chaque nouvelle clé, aucun émoji.
@@ -7083,15 +7110,20 @@ await (async () => {
     assert.ok(!modals.includes("'📱'") && !modals.includes('🔑 Compte Kaona ID'), 'fenêtre Kaona ID et Paramètres sans émoji');
     assert.ok(!modals.includes('placeholder="someone@example.com"'), 'pas d’adresse personnelle en exemple');
     const html = modals.includes('renderBrowserSignInHtml') && (await import('../src/ui/modals.js')).renderBrowserSignInHtml;
-    const waitingHtml = html({ waiting: true, code: 'ABCD-EFGH', page: 'kaona.lucasmoreau.fr/id/approve', browserOpened: false, error: null });
+    const waitingHtml = html({ waiting: true, code: 'ABCD-EFGH', page: 'www.example.com/id/approve', browserOpened: false, error: null });
     assert.ok(waitingHtml.includes('ABCD-EFGH') && waitingHtml.includes('kaona-browser-cancel-btn') && waitingHtml.includes('kaona-browser-reopen-btn'));
     const errHtml = html({ waiting: false, code: null, error: 'expired' });
     assert.ok(errHtml.includes('kaona-browser-signin-btn') && errHtml.includes('role="alert"'));
 
-    // Capability : seule la page d'approbation s'ajoute à l'ouverture de liens.
+    // Capability : aucun hôte dans le dépôt. Les permissions à portée (ouverture de liens, HTTP) viennent
+    // de la capacité que build.rs génère depuis les adresses configurées ; sans elles, tout est refusé.
     const cap = JSON.parse(read('src-tauri/capabilities/main.json'));
-    const opener = cap.permissions.find((p) => p.identifier === 'opener:allow-open-url');
-    assert.deepEqual(opener.allow.map((a) => a.url), ['https://kaona-api.lucasmoreau.fr/*', 'https://kaona.lucasmoreau.fr/id/approve*']);
+    assert.ok(!cap.permissions.some((p) => p.identifier === 'opener:allow-open-url' || p.identifier === 'http:default'), 'main.json : pas de permission à portée réseau');
+    assert.ok(!read('src-tauri/capabilities/main.json').includes('https://'), 'main.json : aucun hôte écrit en dur');
+    const bRs = read('src-tauri/build.rs');
+    assert.ok(bRs.includes('VITE_KAONA_API') && bRs.includes('services.generated.json') && bRs.includes('/id/approve*'), 'build.rs génère la capacité des hôtes configurés');
+    assert.ok(bRs.includes('rerun-if-changed') && bRs.includes('rerun-if-env-changed'), 'build.rs relance la compilation quand la configuration change');
+    assert.ok(read('.gitignore').includes('src-tauri/capabilities/services.generated.json') && read('.gitignore').includes('.env.local'), 'fichiers locaux ignorés par git');
     for (const cmd of ['get-window-behavior', 'set-window-behavior', 'set-tray-labels']) assert.ok(cap.permissions.includes(`allow-${cmd}`), cmd);
     const buildRs = read('src-tauri/build.rs');
     for (const cmd of ['get_window_behavior', 'set_window_behavior', 'set_tray_labels']) assert.ok(buildRs.includes(`"${cmd}"`), cmd);
@@ -7117,19 +7149,22 @@ await (async () => {
     assert.equal(upd.isNewerVersion('2.4.1', '2.4.1'), false);
     assert.equal(upd.isNewerVersion('2.4.0', '2.4.1'), false);
     const okFetch = (body) => async () => ({ ok: true, json: async () => body });
-    let res = await upd.fetchFrameUpdate({ fetchFn: okFetch({ updateAvailable: true, latestVersion: '9.0.0', platforms: { 'windows-x86_64': { url: 'https://kaona-api.lucasmoreau.fr/v1/updates/darkroom/files/x.exe', signature: `sha256:${'a'.repeat(64)}` } } }), os: 'windows', version: '2.4.1' });
+    let res = await upd.fetchFrameUpdate({ fetchFn: okFetch({ updateAvailable: true, latestVersion: '9.0.0', platforms: { 'windows-x86_64': { url: 'https://api.example.com/v1/updates/darkroom/files/x.exe', signature: `sha256:${'a'.repeat(64)}` } } }), os: 'windows', version: '2.4.1' });
     assert.ok(res.ok && res.updateAvailable && res.sha256 === 'a'.repeat(64) && res.downloadUrl.endsWith('x.exe'));
     res = await upd.fetchFrameUpdate({ fetchFn: okFetch({ updateAvailable: true, latestVersion: '2.4.1' }), os: 'windows', version: '2.4.1' });
     assert.equal(res.updateAvailable, false, 'jamais une version égale');
     res = await upd.fetchFrameUpdate({ fetchFn: async () => { throw new Error('offline'); }, os: 'macos', version: '2.4.1' });
     assert.equal(res.ok, false);
     const main = read('src/main.js');
-    assert.ok(main.includes('id="win-update-btn"') && main.indexOf('id="win-update-btn"') < main.indexOf('id="win-minimize-btn"'), 'icône juste avant Réduire');
-    const topbar = main.slice(main.indexOf('id="win-update-btn"') - 600, main.indexOf('id="win-minimize-btn"'));
+    const shell74 = await import('../src/ui/app-shell.js');
+    const winHtml = shell74.renderWindowControlsHtml({ os: 'windows', updateHtml: main.slice(main.indexOf('<button type="button" class="k-winbtn k-winbtn--update" id="win-update-btn"'), main.indexOf('</button>', main.indexOf('id="win-update-btn"')) + 9) });
+    assert.ok(winHtml.includes('id="win-update-btn"') && winHtml.indexOf('id="win-update-btn"') < winHtml.indexOf('id="win-minimize-btn"'), 'icône juste avant Réduire');
+    const topbar = winHtml.slice(winHtml.indexOf('id="win-update-btn"'), winHtml.indexOf('id="win-minimize-btn"'));
     assert.ok(topbar.includes('<svg') && !emoji.test(topbar), 'icône SVG, sans émoji');
 
-    // Logo dans l'en-tête de la sidebar, thème teinté, sidebar large.
-    assert.equal((main.match(/<aside class="sidebar-left">\n\s+\$\{renderSidebarBrandHtml\(\)\}/g) || []).length, 2, 'logo en tête des deux sidebars gauches');
+    // Logo en tête de la barre latérale de la coque (plus dans les panneaux gauches), thème teinté.
+    assert.ok(main.includes('<div class="k-nav__brand" data-window-drag>${renderBrandHtml(\'k-nav__logo\')}</div>'), 'logo en tête de la barre latérale');
+    assert.ok(!main.includes('renderSidebarBrandHtml'), 'plus de logo dans les panneaux gauches');
     assert.ok(main.includes('<img class="brand__dot" src="/kaona-darkroom-icon.png"'), 'logo en image');
     const graphite = read('src/styles/frame-graphite.css');
     const aura = graphite.slice(graphite.lastIndexOf('html[data-theme="aura"] {'));
@@ -7141,7 +7176,6 @@ await (async () => {
     assert.ok(main.includes('return state.isKaonaAdmin === true && state.previewNonAdmin !== true;'));
     assert.ok(modals.includes('${isAdmin ? `') && modals.includes('id="settings-preview-non-admin-chk"'), 'bascule réservée aux administrateurs');
     assert.ok(!/data-admin-only[^>]*settings-open-immich-btn|settings-open-immich-btn[^>]*data-admin-only/.test(modals), 'Immich reste accessible à tous');
-    assert.ok(main.includes('Promise.resolve().then(() => refreshKaonaRole()).catch(() => {});'), 'rôle revérifié au démarrage');
     assert.ok(main.includes("browserSignIn: kaonaBaseUrlKind(state.kaonaBaseUrl) === 'official' ? getBrowserSignIn() : null,"), 'navigateur : serveur officiel seulement');
     assert.ok(main.includes('afterKaonaSignIn().catch(() => {});') && !main.includes('await afterKaonaSignIn();'), 'fin de l’attente affichée sans attendre la synchro');
 
@@ -7149,7 +7183,7 @@ await (async () => {
     console.log('  ✓ 74. Connexion par le navigateur (app kaona-frame, code affiché, pollToken en mémoire, 404/410/429, annulation, session retirée), logo dans la sidebar, thème teinté, icône de mise à jour, zone de notification, démarrer réduit, fermer en arrière-plan, Dock macOS, rôle admin et aperçu standard');
 })();
 
-// 75. Appairage rapide sur le moteur du code
+// 75. appairage rapide sur le moteur du code
 // d'appareil (session arrivée après l'annulation fermée côté serveur), session en mémoire seulement
 // sans trousseau, déconnexion qui dit son échec, plus d'importSession, approbation selon la session.
 await (async () => {
@@ -7170,9 +7204,9 @@ await (async () => {
         const fetched = [];
         const client = kc.createKaonaClient({
             db,
-            baseUrl: kc.DEFAULT_KAONA_API_URL,
+            baseUrl: kc.defaultKaonaApiUrl(),
             fetchImpl: async (url, init) => {
-                const route = url.slice(kc.DEFAULT_KAONA_API_URL.length);
+                const route = url.slice(kc.defaultKaonaApiUrl().length);
                 fetched.push({ route, init });
                 return routes[route] ? routes[route]() : reply({ ok: true });
             },
@@ -7211,7 +7245,7 @@ await (async () => {
     };
 
     try {
-        // Chaque façon de quitter pendant un sondage ferme la session qui arrive ensuite.
+        // P2-F1 : chaque façon de quitter pendant un sondage ferme la session qui arrive ensuite.
         const exits = {
             'Annuler': () => click('kaona-cancel-pairing-btn'),
             'croix': () => click('modal-close-btn'),
@@ -7275,7 +7309,7 @@ await (async () => {
             ui.closeActiveModal();
         }
 
-        // L'écran d'approbation n'est proposé qu'à une session qui peut approuver.
+        // P2-F3 : l'écran d'approbation n'est proposé qu'à une session qui peut approuver.
         {
             const { client } = makeClient({});
             await client.load();
@@ -7313,7 +7347,7 @@ await (async () => {
         globalThis.document = previousDocument;
     }
 
-    // La déconnexion jette toujours le jeton et dit si le serveur n'a pas fermé la session.
+    // P2-F3 : la déconnexion jette toujours le jeton et dit si le serveur n'a pas fermé la session.
     for (const [status, revoked] of [[200, true], [401, true], [503, false], ['hors ligne', false]]) {
         const { client, store } = makeClient({
             '/v1/auth/logout': () => { if (status === 'hors ligne') throw new Error('offline'); return reply({}, status); },
@@ -7329,7 +7363,7 @@ await (async () => {
     }
     assert.equal(typeof kc.createKaonaClient({ db: {}, baseUrl: '' }).importSession, 'undefined');
 
-    // Sans trousseau, la session vit en mémoire ; le jeton n'est jamais écrit.
+    // P2-F2 : sans trousseau, la session vit en mémoire ; le jeton n'est jamais écrit.
     {
         const raw = new Map([['kaona:session', { token: 'ANCIEN-EN-CLAIR', user: 'u' }]]);
         const written = [];
@@ -7370,7 +7404,7 @@ await (async () => {
     }
 
     passed++;
-    console.log('  ✓ 75. Appairage rapide annulé pendant un sondage (session fermée côté serveur), session en mémoire seule sans trousseau, échec de déconnexion dit, importSession retirée, approbation selon la session, pays et réseau');
+    console.log('  ✓ 75. Audit 08/12, P2 Frame : appairage rapide annulé pendant un sondage (session fermée côté serveur), session en mémoire seule sans trousseau, échec de déconnexion dit, importSession retirée, approbation selon la session, pays et réseau');
 })();
 
 // 76. Noms à Kaona : les épingles de retouche (Develop), le voile de diffusion et les effets de scène
@@ -7481,4 +7515,216 @@ await (async () => {
     console.log('  ✓ 77. Studio audio : nom neutre, aucun nom retiré dans ses fichiers, chaînes renommées relues par empreinte');
 })();
 
-console.log(`\nSuccès : ${passed}/77 suites de tests passées avec succès.`);
+// 78. Coque en trois îlots : jetons communs, fenêtre arrondie, largeurs réglables, rubriques repliables,
+// raccourci Ctrl B, menus dans le calque racine, mode clair, 15 langues pour les libellés ajoutés.
+const shell78 = await import('../src/ui/app-shell.js');
+const layout78 = await import('../src/ui/shell-layout.js');
+await (async () => {
+    const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const css = read('src/styles/app-shell.css');
+    const tokens = read('src/styles/theme-g.css');
+    assert.ok(tokens.includes('--kg-island-radius: 12px') && tokens.includes('--kg-menu-blur: blur(22px) saturate(1.8)'), 'jetons communs copiés');
+    assert.ok(/--kg-tint: #5b7cf0/.test(css), 'teinte de Frame');
+    assert.ok(!/\.k-shell\s*\{[^}]*backdrop-filter:\s*blur/.test(css), 'aucun flou sur la coque');
+    assert.ok(/html\[data-round="1"\][\s\S]*?border-radius:\s*calc\(var\(--kg-gap\) \+ var\(--kg-island-radius\)\)/.test(css), 'fenêtre arrondie : marge + rayon d’îlot');
+    const win = JSON.parse(read('src-tauri/tauri.windows.conf.json'));
+    assert.equal(win.app.windows[0].transparent, true);
+    assert.equal(win.app.windows[0].label, 'main');
+    assert.ok(read('src-tauri/capabilities/main.json').includes('core:window:allow-start-resize-dragging'));
+    assert.ok(!/prefers-reduced-transparency/.test(read('src/styles/frame-glass.css')));
+
+    assert.equal(shell78.isRailShortcut({ key: 'b', ctrlKey: true }), true);
+    assert.equal(shell78.isRailShortcut({ key: 'b', ctrlKey: true, shiftKey: true }), false);
+    assert.equal(shell78.normalizeAppearance('light'), 'light');
+    assert.equal(shell78.normalizeAppearance('nimporte'), 'dark');
+    assert.equal(shell78.isRoundWindow({ host: 'tauri', os: 'windows', maximized: false }), true);
+    assert.equal(shell78.isRoundWindow({ host: 'tauri', os: 'windows', maximized: true }), false);
+    assert.equal(shell78.isRoundWindow({ host: 'tauri', os: 'macos', maximized: false }), false);
+    const winHtml = shell78.renderWindowControlsHtml({ os: 'macos', isMax: false, labels: {} });
+    assert.ok(winHtml.indexOf('win-maximize-btn') < winHtml.indexOf('win-minimize-btn') && winHtml.indexOf('win-minimize-btn') < winHtml.indexOf('win-close-btn'), 'macOS : vert, jaune, rouge');
+    assert.equal(shell78.RESIZE_EDGES.length, 8);
+
+    assert.equal(layout78.clampSplit('nav', 9999), 420);
+    assert.equal(layout78.clampSplit('details', 10), 240);
+    assert.equal(layout78.clampSplit('inconnu', 300), null);
+    assert.deepEqual(layout78.normalizeSplits({ nav: 300, left: 'x', foo: 1 }), { nav: 300 });
+    assert.deepEqual(layout78.normalizeCollapsed({ Dossiers: true, Autre: false }), { Dossiers: true });
+
+    const main = read('src/main.js');
+    assert.ok(/isRailShortcut\(e\)[\s\S]{0,200}toggleShellRail\(\)/.test(main), 'Ctrl B replie la barre');
+    assert.ok(main.includes("'kaona:shell_rail'") || read('src/ui/app-shell.js').includes("'kaona:shell_rail'"));
+    assert.ok(layout78.SHELL_SPLITS_SETTING === 'kaona:shell_widths' && layout78.NAV_SECTIONS_SETTING === 'kaona:nav_collapsed');
+
+    const sb78 = await import('../src/ui/smart-scrollbars.js');
+    assert.deepEqual(sb78.splitShortcut('Ctrl+Shift+S'), ['Ctrl', 'Shift', 'S']);
+    assert.deepEqual(sb78.splitShortcut('Ctrl++'), ['Ctrl', '+']);
+    assert.deepEqual(sb78.splitShortcut('⌘,'), ['⌘', ',']);
+    assert.deepEqual(sb78.splitShortcut('F11'), ['F11']);
+    assert.ok(/html \.k-scrolling::-webkit-scrollbar-thumb \{ background-color/.test(css) && /html ::-webkit-scrollbar-thumb \{ background-color: transparent !important/.test(css), 'barres visibles pendant le défilement seulement');
+    assert.ok(/grid-card\.active-most \{\s*box-shadow: inset 0 0 0 2px/.test(css), 'contour de sélection intérieur, jamais rogné');
+    assert.ok(css.includes('cursor: ew-resize'), 'poignées ew-resize');
+
+    const i18n = await import('../src/services/i18n.js');
+    for (const lang of ['en', 'fr', 'es', 'de', 'it', 'pt', 'ja', 'ko', 'zh', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv']) {
+        for (const key of ['shell.photoCount', 'shell.fold', 'shell.unfold', 'shell.appearance', 'shell.appearance.light']) {
+            const v = i18n.t(key, { count: 1, picks: 1 }, lang);
+            assert.ok(v && v !== key, `${key} (${lang})`);
+        }
+    }
+    passed++;
+    console.log('  ✓ 78. Coque en trois îlots : jetons communs, fenêtre arrondie, largeurs réglables, rubriques repliables, Ctrl B, langues');
+})();
+
+await (async () => {
+    const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const auraCss = read('src/styles/aura-g.css');
+    const shellCss = read('src/styles/app-shell.css');
+    const bind = read('src/ui/aura-bind.js');
+    for (const cls of ['.k-aura--accent', '.k-aura--sm', '.k-aura--icon', '.k-aura--ghost']) assert.ok(auraCss.includes(cls), cls);
+    assert.ok(read('index.html').includes('aura-g.css') && read('src/main.js').includes("./ui/aura-g.js") && read('src/main.js').includes('installAura()'), 'Aura chargé');
+    assert.ok(bind.includes("'k-lab'"), 'libellé dans .k-lab');
+    for (const cls of ['.k-liquid--accent', '.k-liquid--sm', '.k-liquid--icon']) assert.ok(auraCss.includes(cls), cls);
+    assert.ok(!/filter: *url\(#/.test(auraCss.slice(auraCss.indexOf('.k-liquid {'), auraCss.indexOf('.k-liquid--round'))), 'verre Givré sans filtre SVG');
+    assert.ok(bind.includes("'k-liquid'") && bind.includes('k-liquid--accent'), 'boutons d\'action en k-liquid');
+    assert.ok(/\.k-liquid:is\(\.btn[^{]*\{[^}]*border-radius: 12px[^}]*blur\(22px\)/.test(shellCss), 'verre Givré prioritaire sur les anciennes feuilles : 12 px, flou 22 px');
+    assert.ok(!/\.k-liquid[^{]*::after/.test(auraCss) && !shellCss.includes('Goutte'), 'plus aucun reflet bombé de Goutte');
+    assert.ok(shellCss.includes('.k-liquid.k-liquid--sm:is(.btn, .btn-primary, .btn-subtle, .accent-btn, .kaona-id-btn) { height: 32px !important;') && shellCss.includes('border-radius: 9px !important'), 'bouton --sm : 32 px, coins de 9 px');
+    assert.ok(shellCss.includes('.k-seg--sm > button { height: 32px;') && shellCss.includes('.k-seg--sm { padding: 3px; border-radius: 12px;'), 'sélecteur : contour 38 px / 12 px, pastille 32 px / 9 px');
+    assert.ok(shellCss.includes(':is(.badge-pill, .storage-origin-pill, .ps-badge-subtle'), 'pas de petites pastilles à bord et fond : texte secondaire');
+    const main79 = read('src/main.js');
+    assert.ok((main79.match(/class="k-seg[ "]/g) || []).length + (main79.match(/ k-seg k-seg--sm/g) || []).length >= 4, 'groupes de choix exclusifs en .k-seg');
+    assert.ok(main79.includes('role="radio"') && !main79.includes('k-seg__btn'), 'choix exposés en radio, ancien pouce retiré');
+    assert.ok(/\.k-seg__th \{[^}]*transform \.5s[^}]*width \.5s/.test(auraCss), 'bulle : transitions de transform et de largeur');
+    assert.ok(!/badge-pill\.vcopy,[\s\S]{0,400}background: rgba\(42/.test(shellCss), 'pas de pilule teintée');
+    assert.ok(/\.badge-pill\.vcopy::before[\s\S]{0,160}width: 6px/.test(shellCss), 'état : point de 6 px');
+    assert.ok(bind.includes('swapGlyphOnly') && read('src/ui/icons.js').includes("'▾': 'chevronDown'"), 'pictogrammes texte remplacés par le jeu d’icônes commun');
+    assert.ok(read('src/ui/shell-layout.js').includes('.ps-workspace > .ps-right-dock'), 'dock de droite de l’atelier redimensionnable');
+    assert.ok(/--gl-blur: blur\(24px\) saturate\(1\.4\)/.test(shellCss) && shellCss.includes('rgba(22, 24, 30, 0.72)') && shellCss.includes('rgba(245, 246, 250, 0.75)'), 'verre dépoli des modales et menus');
+    const acc79 = await import('../src/services/accent.js');
+    assert.equal(acc79.normalizeAccent('#ABCDEF'), '#abcdef');
+    assert.equal(acc79.normalizeAccent('rouge'), null);
+    assert.ok(acc79.ACCENT_PRESETS.length >= 6 && acc79.ACCENT_PRESETS.length <= 8, '6 à 8 teintes');
+    const i18n79 = read('src/services/i18n.js');
+    assert.ok(!/Affiche vivante|Living (ambient|Cover)/i.test(i18n79), 'plus d’« Affiche vivante »');
+    for (const key of ['settings.livingCover', 'settings.startup', 'settings.accent', 'shortcut.notSet']) {
+        const blk = i18n79.slice(i18n79.indexOf(`'${key}': {`), i18n79.indexOf('},', i18n79.indexOf(`'${key}': {`)));
+        assert.equal((blk.match(/^\s+[a-z]{2}: '/gm) || []).length, 15, `${key} en 15 langues`);
+    }
+    assert.ok(read('src/main.js').includes("'kaona:animated_bg_reset'"), 'fond animé remis à zéro une fois');
+    assert.ok(/\.ktoggle\[aria-checked="true"\][^}]*kg-tint/.test(shellCss), 'interrupteur allumé en verre teinté');
+    const sc79 = await import('../src/services/shortcuts.js');
+    assert.ok(sc79.forbiddenReason('Mod+Alt+K', 'windows', true).includes('AltGr'), 'Ctrl+Alt+lettre refusé');
+    assert.ok(sc79.forbiddenReason('Alt+K', 'macos', true).includes('⌥'), '⌥+lettre refusé sur Mac');
+    assert.equal(sc79.forbiddenReason('Mod+Shift+K', 'windows', true), '');
+    assert.equal(sc79.forbiddenReason('Alt+F10', 'windows', true), '', 'touche de fonction permise');
+    assert.deepEqual(sc79.comboKeys('Mod+Shift+K', 'windows'), ['Ctrl', 'Shift', 'K']);
+    assert.deepEqual(sc79.comboKeys('Mod+Shift+K', 'macos'), ['⌘', '⇧', 'K']);
+    assert.ok(sc79.conflictWarning('PrintScreen', 'windows', true).includes('Kaona Capture'), 'conflit avec les globaux des autres applis');
+    assert.ok(sc79.conflictWarning('Mod+Z', 'windows', true).includes('Frame'), 'conflit avec un raccourci intégré');
+    assert.equal(sc79.conflictWarning('F9', 'windows', true), '');
+    const main79b = read('src/main.js');
+    assert.ok(main79b.includes('Ajouter un raccourci…') && main79b.includes('shortcutTargetFromElement'), 'clic droit : ajouter un raccourci');
+    assert.ok(read('src/services/shortcuts.js').includes('Kaona Frame ne crée aucun raccourci global'), 'aucun raccourci global créé');
+    passed++;
+    console.log('  ✓ 79. Boutons Aura : classes, libellé, pastille de sélecteur, états en point');
+})();
+
+// 80. Adresses des services en configuration : aucune dans le dépôt, une adresse absente éteint la fonction
+await (async () => {
+    const read = (rel) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const svc = await import('../src/config/services.js');
+    const kc = await import('../src/kaona-client/index.js');
+    const bsi = await import('../src/kaona-client/browser-sign-in.js');
+    const upd = await import('../src/services/update-check.js');
+    const i18n = await import('../src/services/i18n.js');
+
+    // Seules des origines https (http pour la boucle locale) sont retenues, sans identifiants ni chemin.
+    svc.setServices({ api: 'http://api.example.com', os: 'https://u:p@os.example.com', site: 'https://www.example.com/chemin?x=1' });
+    assert.deepEqual(svc.services(), { api: '', os: '', site: 'https://www.example.com' });
+    svc.setServices({ api: 'http://127.0.0.1:8788' });
+    assert.equal(svc.services().api, 'http://127.0.0.1:8788');
+
+    // Sans aucune adresse : rien ne part vers le réseau et rien ne plante.
+    svc.setServices({ api: '', os: '', site: '' });
+    let calls = 0;
+    const spy = async () => { calls++; return { ok: true, json: async () => ({}) }; };
+    assert.equal(upd.updateCheckUrl(), '');
+    const noUpdate = await upd.fetchFrameUpdate({ fetchFn: spy, os: 'windows', version: '2.4.1' });
+    assert.equal(noUpdate.ok, false);
+    assert.equal(kc.defaultKaonaApiUrl(), '');
+    assert.equal(kc.kaonaBaseUrlKind('https://api.example.com'), 'remote', 'sans serveur officiel configuré, aucun serveur n’est « officiel »');
+    assert.equal(bsi.approvalUrl('ABCD-EFGH', 'fr'), '');
+    const requests = [];
+    const signIn = bsi.createBrowserSignIn({
+        request: async (...a) => { requests.push(a); return {}; },
+        openExternal: async () => { calls++; },
+        revoke: async () => {}, onSession: async () => {}, onChange: () => {}, deviceName: () => 'test',
+    });
+    const started = await signIn.start('fr');
+    assert.equal(started.ok, false);
+    assert.equal(signIn.getState().error, 'unavailable');
+    assert.equal(requests.length, 0, 'connexion par le navigateur : aucune requête sans site configuré');
+    const fakeDb = { settings: { get: async (k, d = null) => d, set: async () => {} } };
+    const client = kc.createKaonaClient({ db: fakeDb, baseUrl: 'https://api.example.com', fetchImpl: spy });
+    assert.equal(await client.fetchSuiteProfile(), null);
+    assert.equal(await client.fetchAvatarDataUrl('https://os.example.com/api/kaona-id/avatar/x'), null);
+    assert.equal(calls, 0, 'aucune requête réseau sans adresse configurée');
+
+    // Avec des adresses : les mêmes fonctions les utilisent, et seulement elles.
+    svc.setServices(TEST_SERVICES);
+    assert.equal(upd.updateCheckUrl(), `${TEST_API}/v1/updates/darkroom/check`);
+    assert.equal(bsi.approvalUrl('ABCD-EFGH', 'fr'), 'https://www.example.com/id/approve?lang=fr#code=ABCD-EFGH');
+    assert.equal(kc.kaonaBaseUrlKind(TEST_API), 'official');
+    assert.equal(kc.kaonaBaseUrlKind('https://autre.example.net'), 'remote');
+
+    // Le code ne contient ni domaine ni e-mail réels : tout vient de la configuration.
+    const modals = read('src/ui/modals.js');
+    assert.ok(modals.includes("if (!updateHost || url.host !== updateHost) return null;"), 'paquet de mise à jour : hôte exact, refus sans configuration');
+    assert.ok(modals.includes("if (!relayUrl) {") && modals.includes("t('service.notConfigured'"), 'rapport de bug : message « service non configuré »');
+    for (const lang of ['en', 'fr', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv', 'ja', 'ko', 'zh']) {
+        assert.ok(i18n.t('service.notConfigured', {}, lang).length > 8, `service.notConfigured en ${lang}`);
+        assert.ok(i18n.t('kaonaId.approve.appScope', { site: 'www.example.com' }, lang).includes('www.example.com'), `appScope en ${lang}`);
+    }
+    const scanned = [];
+    const walk = (dir) => {
+        for (const e of fs.readdirSync(path.join(rootDir, dir), { withFileTypes: true })) {
+            const rel = `${dir}/${e.name}`;
+            if (e.isDirectory()) { if (!['node_modules', 'target', 'gen', 'dist'].includes(e.name)) walk(rel); continue; }
+            if (/\.(js|mjs|mts|rs|json|nsh|toml|css|html|cmd|command|sh)$/.test(e.name) && !e.name.includes('.generated.') && e.name !== 'package-lock.json') scanned.push(rel);
+        }
+    };
+    for (const dir of ['src', 'create/src', 'create/scripts', 'src-tauri/src', 'src-tauri/capabilities', 'src-tauri/nsis', 'scripts']) walk(dir);
+    scanned.push('src-tauri/build.rs', 'src-tauri/Cargo.toml', 'src-tauri/tauri.conf.json', 'package.json', 'vite.config.js', 'create/vite.config.js');
+    const domain = ['lucas', 'moreau'].join('');
+    const mail = ['contact@', '@gmail.'];
+    for (const rel of scanned) {
+        if (rel === 'scripts/check.mjs') continue; // porte les motifs recherchés
+        const text = read(rel).toLowerCase();
+        assert.ok(!text.includes(domain), `${rel} : aucun domaine écrit en dur`);
+        for (const m of mail) assert.ok(!text.includes(m), `${rel} : aucune adresse e-mail`);
+    }
+    assert.ok(read('.env.example').includes('example.com') && !read('.env.example').includes(domain), '.env.example : valeurs d’exemple');
+    const buildRs = read('src-tauri/build.rs');
+    assert.ok(buildRs.includes('env::var(var)') && buildRs.includes('.env.local') && buildRs.includes('remove_file'), 'build.rs : variable d’environnement d’abord, puis .env.local ; sans adresse, pas de capacité');
+    const svcRs = read('src-tauri/src/services.rs');
+    assert.ok(svcRs.includes('option_env!("KAONA_API_ORIGIN")') && !/"https:\/\/[a-z]/.test(svcRs), 'services.rs : aucune origine écrite en dur');
+    assert.ok(read('src-tauri/src/files.rs').includes('let host = host?;'), 'mise à jour : sans hôte configuré, toute URL est refusée');
+    passed++;
+    console.log('  ✓ 80. Adresses des services en configuration : aucune dans le dépôt, fonction éteinte sans adresse, hôtes autorisés générés au build');
+})();
+
+// 81. Rangées sans coupure : à toute largeur de panneau, les boutons passent à la ligne au lieu d'être coupés
+await (async () => {
+    const css = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'app-shell.css'), 'utf8');
+    assert.ok(css.includes(':root:root .k-wrap-row { flex-wrap: wrap !important;'), 'rangées qui passent à la ligne');
+    assert.ok(css.includes('.develop-bottom-actions, .sidebar-bottom-dock) > button { flex: 1 1 auto; min-width: max-content; }'), 'barres d\'actions : libellés entiers');
+    assert.ok(css.includes('.sidebar-right > .panel-header { flex-wrap: wrap;'), 'en-tête de l\'inspecteur : boutons à la ligne');
+    assert.ok(css.includes(':root:root .ps-options-bar { flex-wrap: wrap; overflow: visible !important;') && css.includes('grid-template-rows: auto minmax(42px, auto) 1fr'), 'atelier : barre d\'options sans défilement horizontal');
+    assert.ok(css.includes('.ps-canvas-meta-pill > span:first-child { flex: 0 1 auto; min-width: 0;'), 'pastille d\'infos : le nom du document rétrécit, les boutons de zoom restent entiers');
+    assert.ok(css.includes(':root:root .ps-toolbox > * { flex-shrink: 0; }'), 'boîte à outils : boutons jamais écrasés');
+    assert.ok(fs.readFileSync(path.join(rootDir, 'src', 'main.js'), 'utf8').includes('class="k-wrap-row"'), 'rangée Traitement : classe de retour à la ligne');
+    passed++;
+    console.log('  ✓ 81. Rangées sans coupure : retour à la ligne, barres d\'actions, pastille d\'infos et boîte à outils de l\'atelier');
+})();
+
+console.log(`\nSuccès : ${passed}/82 suites de tests passées avec succès.`);

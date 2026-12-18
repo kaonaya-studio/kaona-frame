@@ -118,6 +118,8 @@ const P = Object.freeze({
     chevronRight: '<path d="m9 6 6 6-6 6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
+    panelLeft: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M9.5 3v18"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 });
 
@@ -154,6 +156,7 @@ const GLYPHS = {
     '🧹': 'broom', '💿': 'music', '🎚': 'sliders', '🎛': 'sliders', '🌗': 'columns', '🎥': 'camera',
     '📹': 'camera', '💻': 'monitor', '🚀': 'export', '♾': 'refresh', '⏪': 'undo',
     '🏁': 'grid', '🪟': 'frame', '🔓': 'lock', '🟩': 'square', '🧠': 'sparkles', '✅': 'check', '🌈': 'palette', '🪢': 'link',
+    '▾': 'chevronDown', '▸': 'chevronRight', '▴': 'chevronUp', '⇋': 'swap', '⇅': 'swap', '↳': 'chevronRight',
     '🗿': 'user', '💥': 'zap', '🌫': 'cloud', '🔤': 'tag', '🎭': 'smile', '💎': 'star', '👻': 'copy',
 };
 

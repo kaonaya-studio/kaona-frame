@@ -12,10 +12,12 @@
 //   distant n'a pas encore déployé la route `/v1/me/presets`.
 
 import { DEFAULT_KAONA_RECIPES, sanitizeDarkroomMeta } from '../models/recipe.js';
+import { services } from '../config/services.js';
 
-export const DEFAULT_KAONA_API_URL = 'https://kaona-api.lucasmoreau.fr';
-/** Kaona OS : profils Kaona Suite (nom affiché, avatar). */
-export const KAONA_OS_ORIGIN = 'https://os.lucasmoreau.fr';
+/** Serveur Kaona ID configuré pour ce build ('' : aucun, la connexion reste en bac à sable local). */
+export const defaultKaonaApiUrl = () => services().api;
+/** Kaona OS : profils Kaona Suite (nom affiché, avatar) ; '' quand il n'est pas configuré. */
+export const kaonaOsOrigin = () => services().os;
 export const HIDDEN_CHARS = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 export const PRESET_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** Identifiant de l'appli auprès de kaona-api (liste fermée côté serveur). */
@@ -93,7 +95,8 @@ export function kaonaBaseUrlKind(baseUrl) {
     const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
     if (isLocal && (url.protocol === 'http:' || url.protocol === 'https:')) return 'local';
     if (url.protocol !== 'https:') return 'refused';
-    return url.origin === new URL(DEFAULT_KAONA_API_URL).origin ? 'official' : 'remote';
+    const official = defaultKaonaApiUrl();
+    return official && url.origin === new URL(official).origin ? 'official' : 'remote';
 }
 
 export function createKaonaClient({ db, baseUrl = '', fetchImpl } = {}) {
@@ -172,8 +175,9 @@ function createHttpClient({ db, base, fetchImpl }) {
             // Un jeton n'est renvoyé qu'au serveur qui l'a délivré. Une session sans origine date d'avant
             // ce contrôle : elle venait du serveur officiel.
             if (session) {
-                const origin = session.origin || new URL(DEFAULT_KAONA_API_URL).origin;
-                if (origin !== baseOrigin) session = null;
+                const official = defaultKaonaApiUrl();
+                const origin = session.origin || (official ? new URL(official).origin : '');
+                if (!origin || origin !== baseOrigin) session = null;
             }
             return me();
         },
@@ -291,9 +295,10 @@ function createHttpClient({ db, base, fetchImpl }) {
          * Renvoie `{ displayName, avatarUrl, handle }` ou `null`.
          */
         async fetchSuiteProfile() {
-            if (!session || baseKind !== 'official') return null;
+            const osOrigin = kaonaOsOrigin();
+            if (!session || baseKind !== 'official' || !osOrigin) return null;
             try {
-                const res = await doFetch(`${KAONA_OS_ORIGIN}/api/kaona-id/profile`, {
+                const res = await doFetch(`${osOrigin}/api/kaona-id/profile`, {
                     method: 'GET',
                     headers: { Accept: 'application/json', Authorization: `Bearer ${session.token}` },
                 });
@@ -316,7 +321,8 @@ function createHttpClient({ db, base, fetchImpl }) {
          * d'image distante). Seules les adresses d'avatar de Kaona OS sont lues.
          */
         async fetchAvatarDataUrl(url) {
-            if (typeof url !== 'string' || !url.startsWith(`${KAONA_OS_ORIGIN}/api/kaona-id/avatar/`)) return null;
+            const osOrigin = kaonaOsOrigin();
+            if (typeof url !== 'string' || !osOrigin || !url.startsWith(`${osOrigin}/api/kaona-id/avatar/`)) return null;
             try {
                 const res = await doFetch(url, { method: 'GET', headers: { Accept: 'image/*' } });
                 if (!res.ok) return null;

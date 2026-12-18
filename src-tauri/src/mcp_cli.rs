@@ -232,7 +232,7 @@ fn mcp_tools_list() -> Value {
             },
             {
                 "name": "catalog_import_lrcat",
-                "description": "Importe en lecture seule un catalogue SQLite .lrcat (Lightroom Classic) : notes, drapeaux, collections et réglages.",
+                "description": "Importe en lecture seule un catalogue SQLite .lrcat : notes, drapeaux, collections et réglages.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {

@@ -587,8 +587,8 @@ export default function SettingsModal({
                                         )}
                                         <div className="mt-1 text-[11px] text-emerald-300/90">
                                             {tx(
-                                                'Tes projets sont partagés automatiquement entre lucasmoreau.fr/visuals et Kaona Frame.',
-                                                'Your projects sync seamlessly between lucasmoreau.fr/visuals and Kaona Frame Desktop.',
+                                                'Tes projets sont partagés automatiquement entre ton compte en ligne et Kaona Frame.',
+                                                'Your projects sync seamlessly between your online account and Kaona Frame Desktop.',
                                             )}
                                         </div>
                                     </div>
@@ -709,8 +709,8 @@ export default function SettingsModal({
                             <div className="space-y-4">
                                 <p className="text-xs leading-relaxed text-neutral-300">
                                     {tx(
-                                        'Connecte-toi avec ton Compte Kaona (le même que sur Kaona Player) pour ouvrir et synchroniser tes projets entre https://lucasmoreau.fr/visuals et l’application Kaona Frame.',
-                                        'Sign in with your Kaona Account (shared with Kaona Player) to sync and open your projects across https://lucasmoreau.fr/visuals and the Kaona Frame desktop app.',
+                                        'Connecte-toi avec ton Compte Kaona (le même que sur Kaona Player) pour ouvrir et synchroniser tes projets entre ton compte en ligne et l’application Kaona Frame.',
+                                        'Sign in with your Kaona Account (shared with Kaona Player) to sync and open your projects across your online account and the Kaona Frame desktop app.',
                                     )}
                                 </p>
 

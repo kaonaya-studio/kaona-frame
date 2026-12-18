@@ -242,7 +242,6 @@ export function appendVisualSignatureRecipe(existingEffects = [], recipeId) {
                 ...(item.mask ? { mask: normalizeZoneMask(item.mask) } : {}),
                 recipeId: tag,
                 recipeName: recipe.name.replace(/^\+\s*/, ''),
-                recipeColor: recipe.accent,
             };
         })
         .filter(Boolean);
@@ -334,7 +333,6 @@ export function appendUserVisualRecipe(existingEffects = [], userRecipe) {
                 ...(item.audioMods ? { audioMods: item.audioMods, audioMod: item.audioMods[0] } : {}),
                 recipeId: tag,
                 recipeName: userRecipe.name,
-                recipeColor: '#bdabe8',
             };
         })
         .filter(Boolean);

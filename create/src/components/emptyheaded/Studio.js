@@ -178,7 +178,7 @@ const STORAGE_KEY = 'empty-headed-project-v1';
 const SAVE_STYLE = {
     local: 'text-white/40',
     saving: 'text-white/50',
-    saved: 'text-emerald-300/80',
+    saved: 'text-(--k-accent-soft)/80',
     dirty: 'text-white/50',
     error: 'text-amber-300',
     login: 'text-amber-300',
@@ -5130,7 +5130,7 @@ export default function Studio() {
             )}
 
             {webglRestoring && (
-                <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-40 -translate-x-1/2 rounded-full border border-sky-400/50 bg-sky-950/85 px-3 py-1 text-[11px] text-sky-100 shadow-lg">
+                <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-40 -translate-x-1/2 rounded-full border border-(--k-accent)/50 bg-(--k-accent)/85 px-3 py-1 text-[11px] text-(--k-accent-soft) shadow-lg">
                     <StudioIcon glyph="🛡" className="mr-1" />{tx('Récupération automatique du moteur GPU WebGL2…', 'Auto-restoring WebGL2 GPU engine…')}
                 </p>
             )}
@@ -5563,7 +5563,7 @@ export default function Studio() {
                                                             ));
                                                         }
                                                     }}
-                                                    className="shrink-0 rounded border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                                                    className="shrink-0 rounded border border-(--k-accent)/40 bg-(--k-accent)/15 px-2 py-0.5 text-[9.5px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/30"
                                                 >
                                                     {t('v111.restorePoint')}
                                                 </button>
@@ -5595,7 +5595,7 @@ export default function Studio() {
                                             'Snapshots saved automatically before each editing session and every 30 minutes during long sessions (last 60 versions).',
                                         )}
                                     </p>
-                                    {versions.note && <p role="status" className="mt-2 text-[11px] text-emerald-300/90">{versions.note}</p>}
+                                    {versions.note && <p role="status" className="mt-2 text-[11px] text-(--k-accent-soft)/90">{versions.note}</p>}
                                     {versions.error === 'login' ? (
                                         <p className="mt-2 text-[11px] text-amber-300">
                                             {tx('Connexion requise :', 'Sign-in required:')} <a className="underline" href="/admin" target="_blank" rel="noreferrer">{tx('se connecter', 'sign in')}</a>.
@@ -5784,7 +5784,7 @@ export default function Studio() {
                                         <path d="M5.5 0.3v1.7M5.5 9v1.7M0.3 5.5H2M9 5.5h1.7M1.8 1.8l1.2 1.2M8 8l1.2 1.2M1.8 9.2 3 8M8 3l1.2-1.2" />
                                     </svg>
                                     {kaonaSession?.token && (
-                                        <span className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.9)]" />
+                                        <span className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-(--k-accent) shadow-[0_0_5px_rgba(52,211,153,0.9)]" />
                                     )}
                                 </button>
                             </div>
@@ -6058,7 +6058,7 @@ export default function Studio() {
                                                 <button type="button" className="min-w-0 flex-1 truncate text-left text-[12px] hover:text-white" onClick={() => setSelectedLayer(open ? null : layer.id)} title={layer.name}>
                                                     {layer.name}
                                                     {layerKfCount > 0 && <span className="ml-1 text-[9.5px] text-amber-300" title={`${layerKfCount} Keyframe(s) d'automation`}>◆</span>}
-                                                    {layerAudioMods.length > 0 && <span className="ml-1 text-[9.5px] text-emerald-300" title="Modulation audio activée"><StudioIcon glyph="♫" /></span>}
+                                                    {layerAudioMods.length > 0 && <span className="ml-1 text-[9.5px] text-(--k-accent-soft)" title="Modulation audio activée"><StudioIcon glyph="♫" /></span>}
                                                 </button>
                                                 {hasTlEdits && (
                                                     <span
@@ -6866,7 +6866,7 @@ export default function Studio() {
                                     </span>
                                     {kaonaSession?.token && (
                                         <span
-                                            className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]"
+                                            className="h-2 w-2 rounded-full bg-(--k-accent) shadow-[0_0_6px_rgba(52,211,153,0.85)]"
                                             title={kaonaSession?.user?.handle ? `@${kaonaSession.user.handle}` : (kaonaSession?.user?.email || 'Kaona ID')}
                                         />
                                     )}
@@ -6921,9 +6921,10 @@ export default function Studio() {
                                 />
                             ) : (
                                 <>
-                            <header className="relative flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-                                <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-(--k-accent)">{t('fx.title')}</h2>
-                                <div className="flex items-center gap-1">
+                            <header className="relative flex flex-col gap-2 border-b border-white/10 px-3 py-2">
+                                <div className="flex items-center justify-between gap-2">
+                                <h2 className="min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.18em] text-(--k-accent)">{t('fx.title')}</h2>
+                                <div className="flex shrink-0 items-center gap-1">
                                     {project.effects.length > 0 && (
                                         <button
                                             type="button"
@@ -6932,7 +6933,7 @@ export default function Studio() {
                                                 setFxClipboardCount(cnt);
                                                 setExportMsg(tx(`${cnt} effet(s) copié(s) dans le presse-papiers FX.`, `${cnt} effect(s) copied to FX clipboard.`));
                                             }}
-                                            className="rounded-md border border-white/15 bg-white/5 px-1.5 py-1 text-[10px] text-white/70 hover:border-white/35 hover:text-white"
+                                            className="kbtn kbtn--icon"
                                             title={tx('Copier toute la pile d’effets actuelle', 'Copy entire current FX stack')}
                                         >
                                             <StudioIcon glyph="📋" />
@@ -6947,21 +6948,17 @@ export default function Studio() {
                                                     update((p) => ({ ...p, effects: [...p.effects, ...pasted] }), 'fx:paste');
                                                 }
                                             }}
-                                            className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-1 text-[10px] font-semibold text-emerald-100 hover:bg-emerald-500/25"
+                                            className="kbtn kbtn--accent"
                                             title={tx('Coller les effets copiés', 'Paste copied FX')}
                                         >
-                                            <StudioIcon glyph="📥" className="mr-1" />+{fxClipboardCount}
+                                            <StudioIcon glyph="📥" />+{fxClipboardCount}
                                         </button>
                                     )}
                                     <button
                                         type="button"
                                         onClick={() => setPaletteOpen((o) => !o)}
                                         aria-expanded={paletteOpen}
-                                        className={`rounded-md border px-2 py-1 text-[10.5px] font-semibold transition-colors ${
-                                            paletteOpen
-                                                ? 'border-amber-300/70 bg-amber-400/20 text-amber-100'
-                                                : 'border-white/15 bg-white/5 text-white/75 hover:border-amber-300/50 hover:text-white'
-                                        }`}
+                                        className={`kbtn kbtn--icon ${paletteOpen ? 'is-on' : ''}`}
                                         title={tx('Extraire 5 couleurs dominantes et harmoniser le projet', 'Extract 5 dominant colors & harmonize project')}
                                     >
                                         <StudioIcon glyph="🎨" />
@@ -6969,20 +6966,21 @@ export default function Studio() {
                                     <button
                                         type="button"
                                         onClick={() => setVariationsOpen(true)}
-                                        className="rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[10.5px] font-semibold text-white/80 hover:border-(--k-accent)/60 hover:text-white"
+                                        className="kbtn kbtn--icon"
                                         title={tx('Explorateur de 6 Variations Créatives (Mutate / Dice)', 'Creative 6-Variation Explorer (Mutate / Dice)')}
                                     >
                                         <StudioIcon glyph="🎲" />
                                     </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setFxBrowserOpen((o) => !o)}
-                                        aria-expanded={fxBrowserOpen}
-                                        className="rounded-md border border-(--k-accent)/45 bg-(--k-accent)/15 px-2.5 py-1 text-[11px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/28"
-                                    >
-                                        <StudioIcon glyph="🔍" className="mr-1" />{t('fx.addEffect')}
-                                    </button>
                                 </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setFxBrowserOpen((o) => !o)}
+                                    aria-expanded={fxBrowserOpen}
+                                    className="kbtn kbtn--accent kbtn--block"
+                                >
+                                    <StudioIcon glyph="🔍" />{t('fx.addEffect')}
+                                </button>
                                 <PaletteHarmonyPopover
                                     open={paletteOpen}
                                     onClose={() => setPaletteOpen(false)}
@@ -7011,7 +7009,7 @@ export default function Studio() {
                                         <button
                                             type="button"
                                             onClick={() => setRecipeSaveOpen((o) => !o)}
-                                            className="rounded border border-(--k-accent)/35 bg-(--k-accent)/15 px-1.5 py-0.5 text-[9px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/25"
+                                            className="kbtn kbtn--accent kbtn--sm"
                                         >
                                             {t('fx.saveStack')} ({project.effects.length})
                                         </button>
@@ -7051,21 +7049,21 @@ export default function Studio() {
                                                 ...p,
                                                 effects: appendVisualSignatureRecipe(p.effects, r.id),
                                             }), `recipe:${r.id}`)}
-                                            className="rounded border border-(--k-accent)/25 bg-(--k-accent)/10 px-1.5 py-0.5 text-[9.5px] text-(--k-accent-soft) hover:bg-(--k-accent)/25"
+                                            className="kbtn kbtn--sm"
                                             title={r.description}
                                         >
                                             {r.shortLabel}
                                         </button>
                                     ))}
                                     {userVisualRecipes.map((ur) => (
-                                        <span key={ur.id} className="inline-flex items-center rounded border border-emerald-400/35 bg-emerald-500/15">
+                                        <span key={ur.id} className="kbtn kbtn--sm kbtn--accent !gap-0 !p-0 overflow-hidden">
                                             <button
                                                 type="button"
                                                 onClick={() => update((p) => ({
                                                     ...p,
                                                     effects: appendUserVisualRecipe(p.effects, ur),
                                                 }), `userRecipe:${ur.id}`)}
-                                                className="px-1.5 py-0.5 text-[9.5px] font-medium text-emerald-200 hover:text-white"
+                                                className="whitespace-nowrap px-2 py-0.5 text-[10px] font-medium hover:text-white"
                                                 title={`Ajouter mon preset « ${ur.label} » (${(ur.effects || []).length} effets)`}
                                             >
                                                 <StudioIcon glyph="★" className="mr-1" />{ur.label}
@@ -7073,7 +7071,7 @@ export default function Studio() {
                                             <button
                                                 type="button"
                                                 onClick={() => setUserVisualRecipes(deleteUserVisualRecipe(ur.id))}
-                                                className="border-l border-emerald-400/25 px-1 py-0.5 text-[8.5px] text-emerald-200/60 hover:text-red-300"
+                                                className="border-l border-white/10 px-1.5 py-0.5 text-[9px] text-white/50 hover:text-red-300"
                                                 title="Supprimer ce preset"
                                             >
                                                 ✕
@@ -7109,7 +7107,7 @@ export default function Studio() {
                                                     {trLabel(def.name)}
                                                     {fx.enabled && (fx.mix ?? 1) < 1 && <span className="ml-1 text-[10px] text-white/40">{Math.round((fx.mix ?? 1) * 100)} %</span>}
                                                     {fxKfCount > 0 && <span className="ml-1 text-[9.5px] text-amber-300" title={`${fxKfCount} Keyframe(s) d'automation`}>◆</span>}
-                                                    {hasAudioMod && <span className="ml-1 text-[9.5px] text-emerald-300" title="Modulation audio activée"><StudioIcon glyph="♫" /></span>}
+                                                    {hasAudioMod && <span className="ml-1 text-[9.5px] text-(--k-accent-soft)" title="Modulation audio activée"><StudioIcon glyph="♫" /></span>}
                                                     {hasMask && <span className="ml-1 text-[9.5px] text-(--k-accent-soft)" title={`Zone Mask active (${fx.mask.shape})`}><StudioIcon glyph="🎭" /></span>}
                                                     {fx.lutData?.name && <span className="ml-1 text-[9px] text-amber-200/80" title={`LUT 3D active : ${fx.lutData.name}`}>LUT</span>}
                                                 </button>
@@ -7415,7 +7413,7 @@ export default function Studio() {
                         </button>
                         <button
                             type="button"
-                            className="rounded-md border border-sky-400/45 bg-sky-400/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-400/25"
+                            className="rounded-md border border-(--k-accent)/45 bg-(--k-accent)/15 px-2.5 py-1 text-[11px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/25"
                             onClick={() => addAudioFromPicker(null)}
                         >
                             <StudioIcon glyph="🎵" className="mr-1" />{t('transport.addMusic')}
@@ -7636,7 +7634,7 @@ export default function Studio() {
                             </label>
                         )}
                         {hasActiveAudioClips(project) && (
-                            <label className="flex items-center gap-1.5 text-[11px] text-emerald-300/90">
+                            <label className="flex items-center gap-1.5 text-[11px] text-(--k-accent-soft)/90">
                                 <input
                                     type="checkbox"
                                     className="accent-emerald-400"
@@ -7728,7 +7726,7 @@ export default function Studio() {
                                     <button
                                         type="button"
                                         onClick={() => window.kaonaCreateDesktop.revealInFolder(lastExportSavedPath)}
-                                        className="rounded-md border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-100 hover:bg-emerald-500/35"
+                                        className="rounded-md border border-(--k-accent)/50 bg-(--k-accent)/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/35"
                                     >
                                         <StudioIcon glyph="📂" className="mr-1" />{tx('Afficher dans le dossier', 'Reveal in folder')}
                                     </button>

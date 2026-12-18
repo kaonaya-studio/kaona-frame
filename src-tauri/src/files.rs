@@ -477,8 +477,9 @@ pub fn save_binary_export(
     Ok(out_path.to_string_lossy().to_string())
 }
 
-/// Le sidecar d'un export n'écrase jamais un `.xmp` existant (par exemple les réglages d'un
-/// `IMG_1.CR3` voisin d'un export `IMG_1.jpg`). Ordre : `IMG_1.xmp` s'il est libre, sinon `IMG_1.jpg.xmp` (forme darktable) ; sinon rien.
+/// le sidecar d'un export n'écrase jamais un `.xmp` existant. Exporter
+/// `IMG_1.jpg` dans le dossier de `IMG_1.CR3` gardait le nom `IMG_1.xmp`, et remplaçait les réglages
+/// du RAW. Ordre : `IMG_1.xmp` s'il est libre, sinon `IMG_1.jpg.xmp` (forme darktable) ; sinon rien.
 /// `create_new` : pas de course entre le test et l'écriture, et jamais à travers un lien existant.
 pub(crate) fn write_export_sidecar(out_path: &Path, xmp: &[u8]) -> Option<PathBuf> {
     let mut candidates = vec![out_path.with_extension("xmp")];
@@ -1237,7 +1238,7 @@ pub fn transfer_import_files(
             continue;
         }
 
-        // La date devient un nom de dossier : `AAAA-MM-JJ` strict, sinon
+        // la date devient un nom de dossier : `AAAA-MM-JJ` strict, sinon
         // `..` ou un chemin réseau sortiraient de la destination.
         let Some(date_str) = import_date_folder(item.captured_date_iso.as_deref()) else {
             errors.push(format!("Date de prise de vue invalide : {}", item.source_path));
@@ -1326,7 +1327,7 @@ pub fn transfer_import_files(
         // Vérification d'intégrité SHA-256 stricte avant validation ou suppression source (mode Move)
         match sha256_file_hex(&final_dst) {
             Ok(dst_hash) if dst_hash == src_hash => {
-                // La source n'est effacée que si on a le droit d'écrire, ou si
+                // la source n'est effacée que si on a le droit d'écrire, ou si
                 // elle est sur une carte DCIM détectée (suppression après copie vérifiée, choix acté).
                 // Hors DCIM, elle part à la corbeille, jamais en suppression définitive.
                 let removal = if normalized_mode == "move" {
@@ -1382,15 +1383,22 @@ pub const UPDATE_PUBLIC_KEY: [u8; 32] = [
     0x9f, 0xff, 0x09, 0xfe, 0x17, 0xaa, 0x60, 0xe4,
 ];
 
-/// Hôte et préfixe de chemin exacts du canal officiel de mise à jour (voir `src/ui/modals.js`).
-const UPDATE_HOST: &str = "kaona-api.lucasmoreau.fr";
+/// Préfixe de chemin exact du canal officiel de mise à jour (voir `src/ui/modals.js`). L'hôte est celui
+/// de kaona-api configuré au build (`services.rs`) ; sans lui, aucune URL de mise à jour n'est acceptée.
 const UPDATE_PATH_PREFIX: &str = "/v1/updates/darkroom/files/";
 /// Taille maximale acceptée pour un installeur (les paquets actuels pèsent quelques dizaines de Mo).
 const UPDATE_MAX_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// Valide l'URL d'un paquet de mise à jour avec un vrai parseur d'URL :
 /// HTTPS uniquement, hôte exact, pas d'identifiants (`user:pass@`), pas de port, chemin officiel.
+/// Un découpage de chaîne acceptait `https://github.com:x@evil.example/a.exe`.
 fn trusted_update_url(raw: &str) -> Option<tauri_plugin_http::reqwest::Url> {
+    trusted_update_url_for(raw, crate::services::update_host())
+}
+
+/// Même validation pour un hôte donné ; `None` (canal non configuré) refuse toute URL.
+fn trusted_update_url_for(raw: &str, host: Option<&str>) -> Option<tauri_plugin_http::reqwest::Url> {
+    let host = host?;
     let url = tauri_plugin_http::reqwest::Url::parse(raw.trim()).ok()?;
     if url.scheme() != "https"
         || !url.username().is_empty()
@@ -1399,7 +1407,7 @@ fn trusted_update_url(raw: &str) -> Option<tauri_plugin_http::reqwest::Url> {
     {
         return None;
     }
-    if url.host_str()? != UPDATE_HOST {
+    if url.host_str()? != host {
         return None;
     }
     let path = url.path();
@@ -1497,8 +1505,8 @@ pub(crate) fn parse_ed25519_signature(raw: &str) -> Option<[u8; 64]> {
 
 /// Message signé d'un paquet de mise à jour (format v2, release v2.3.2) : la signature couvre la
 /// **version** annoncée et l'empreinte SHA-256 du paquet. La signature d'un ancien paquet ne vaut donc
-/// que pour cette version, que le client refuse si elle n'est pas plus récente (voir
-/// `is_newer_version`) : un ancien paquet signé ne peut pas être rejoué.
+/// que pour son ancienne version, que le client refuse (voir `is_newer_version`) : on ne peut plus
+/// rejouer un vieux paquet signé pour faire revenir une version vulnérable (audit, écart P1).
 /// Même format que `signedMessageV2` dans `scripts/sign-update.mjs`.
 pub(crate) fn update_signed_message_v2(version: &str, sha256_hex: &str) -> String {
     format!("kaona-darkroom-update:v2:version:{}:sha256:{}", version, sha256_hex)
@@ -1530,7 +1538,8 @@ pub(crate) fn is_newer_version(candidate: &str, current: &str) -> bool {
 }
 
 /// Vérifie la signature Ed25519 (format v2) d'un paquet avec la clé publique officielle.
-/// Seul le format v2 (signature liée à la version) est accepté.
+/// Les formats v1 (empreinte seule) et « signature directe des octets » ne sont plus acceptés :
+/// ils ne disaient pas de quelle version il s'agissait.
 pub fn verify_ed25519_update_signature(
     public_key_bytes: &[u8; 32],
     version: &str,
@@ -1607,7 +1616,7 @@ pub async fn download_and_launch_update(
         ));
     }
     let Some(parsed_url) = trusted_update_url(&url) else {
-        return Err("URL de mise à jour refusée : seul le canal officiel HTTPS kaona-api.lucasmoreau.fr est accepté.".into());
+        return Err("URL de mise à jour refusée : seul le canal officiel HTTPS de kaona-api (configuré au build) est accepté.".into());
     };
     let Some(expected) = expected_sha256.as_deref().and_then(normalize_expected_sha256) else {
         return Err("Mise à jour refusée : empreinte SHA-256 absente ou invalide dans le manifeste.".into());
@@ -1674,6 +1683,7 @@ pub async fn download_and_launch_update(
 
     // 2. Contrôle cryptographique asymétrique Ed25519 :
     // Signature v2 (liée à la version) : paramètre d'appel, sinon fichier distant `<url>.v2.sig`.
+    // Le fichier `<url>.sig` (format v1) reste publié pour les versions 2.3.1 et antérieures.
     let mut sig_bytes_opt = signature.as_deref().and_then(parse_ed25519_signature);
 
     if sig_bytes_opt.is_none() {
@@ -1741,12 +1751,15 @@ pub async fn download_and_launch_update(
 
 #[cfg(test)]
 mod update_tests {
-    use super::{normalize_expected_sha256, trusted_update_url};
+    use super::{normalize_expected_sha256, trusted_update_url_for};
+
+    const HOST: Option<&str> = Some("kaona-api.example.com");
 
     #[test]
     fn accepts_only_the_official_update_channel() {
-        assert!(trusted_update_url(
-            "https://kaona-api.lucasmoreau.fr/v1/updates/darkroom/files/KaonaDarkroom_2.2.1_windows-x86_64.exe"
+        assert!(trusted_update_url_for(
+            "https://kaona-api.example.com/v1/updates/darkroom/files/KaonaDarkroom_2.2.1_windows-x86_64.exe",
+            HOST
         )
         .is_some());
     }
@@ -1754,27 +1767,34 @@ mod update_tests {
     #[test]
     fn rejects_userinfo_fragment_port_and_foreign_hosts() {
         for url in [
-            // Formes d'URL refusées
+            // Contournements connus
             "https://github.com:x@evil.example/a.exe",
-            "https://evil.example#.lucasmoreau.fr/a.exe",
-            "https://kaona-api.lucasmoreau.fr:x@evil.example/v1/updates/darkroom/files/a.exe",
-            "https://kaona-api.lucasmoreau.fr@evil.example/v1/updates/darkroom/files/a.exe",
-            "https://evil.example/v1/updates/darkroom/files/a.exe#@kaona-api.lucasmoreau.fr",
-            "https://evil.example\\@kaona-api.lucasmoreau.fr/v1/updates/darkroom/files/a.exe",
-            // Autres hôtes
+            "https://evil.example#.kaona-api.example.com/a.exe",
+            "https://kaona-api.example.com:x@evil.example/v1/updates/darkroom/files/a.exe",
+            "https://kaona-api.example.com@evil.example/v1/updates/darkroom/files/a.exe",
+            "https://evil.example/v1/updates/darkroom/files/a.exe#@kaona-api.example.com",
+            "https://evil.example\\@kaona-api.example.com/v1/updates/darkroom/files/a.exe",
+            // Hôtes auparavant acceptés en bloc
             "https://github.com/attaquant/x/releases/download/v9/setup.exe",
             "https://raw.githubusercontent.com/attaquant/x/main/setup.exe",
-            "https://autre.lucasmoreau.fr/v1/updates/darkroom/files/a.exe",
-            "https://kaona-api.lucasmoreau.fr.evil.example/v1/updates/darkroom/files/a.exe",
+            "https://autre.example.com/v1/updates/darkroom/files/a.exe",
+            "https://kaona-api.example.com.evil.example/v1/updates/darkroom/files/a.exe",
             // Schéma, port et chemin
-            "http://kaona-api.lucasmoreau.fr/v1/updates/darkroom/files/a.exe",
-            "https://kaona-api.lucasmoreau.fr:8443/v1/updates/darkroom/files/a.exe",
-            "https://kaona-api.lucasmoreau.fr/autre/a.exe",
-            "https://kaona-api.lucasmoreau.fr/v1/updates/darkroom/files/../../../x/a.exe",
+            "http://kaona-api.example.com/v1/updates/darkroom/files/a.exe",
+            "https://kaona-api.example.com:8443/v1/updates/darkroom/files/a.exe",
+            "https://kaona-api.example.com/autre/a.exe",
+            "https://kaona-api.example.com/v1/updates/darkroom/files/../../../x/a.exe",
             "",
         ] {
-            assert!(trusted_update_url(url).is_none(), "URL acceptée à tort : {url}");
+            assert!(trusted_update_url_for(url, HOST).is_none(), "URL acceptée à tort : {url}");
         }
+    }
+
+    #[test]
+    fn refuses_every_url_without_a_configured_channel() {
+        let ok = "https://kaona-api.example.com/v1/updates/darkroom/files/a.exe";
+        assert!(trusted_update_url_for(ok, None).is_none());
+        assert!(trusted_update_url_for(ok, Some("autre.example.com")).is_none());
     }
 
     #[test]
@@ -1858,7 +1878,7 @@ mod update_tests {
         assert!(!verify_ed25519_update_signature(&pk_bytes, "2.4.0", &sha256_hex, &sig));
         assert!(!verify_ed25519_update_signature(&pk_bytes, "v2.3.2", &sha256_hex, &sig));
 
-        // 3. Les anciens formats sont refusés : v1 (empreinte seule) et octets bruts.
+        // 3. Les anciens formats ne sont plus acceptés : v1 (empreinte seule) et octets bruts.
         let v1 = signing_key.sign(format!("kaona-darkroom-update:v1:sha256:{}", sha256_hex).as_bytes()).to_bytes();
         assert!(!verify_ed25519_update_signature(&pk_bytes, "2.3.2", &sha256_hex, &v1));
         let direct = signing_key.sign(package).to_bytes();
@@ -2001,12 +2021,12 @@ mod trash_tests {
     }
 
 #[cfg(test)]
-mod export_and_import_tests {
+mod audit_p2_tests {
     use crate::files::*;
     use std::fs;
 
     #[test]
-    fn import_date_is_a_plain_day() {
+    fn p2_11_import_date_is_a_plain_day() {
         assert_eq!(import_date_folder(None).as_deref(), Some("2026-01-01"));
         assert_eq!(import_date_folder(Some("2024-07-14T10:22:00Z")).as_deref(), Some("2024-07-14"));
         assert_eq!(import_date_folder(Some("2024-12-31")).as_deref(), Some("2024-12-31"));
@@ -2017,8 +2037,8 @@ mod export_and_import_tests {
     }
 
     #[test]
-    fn sidecar_must_be_a_regular_small_file() {
-        let dir = std::env::temp_dir().join(format!("kaona-export-{}", std::process::id()));
+    fn p2_13_sidecar_must_be_a_regular_small_file() {
+        let dir = std::env::temp_dir().join(format!("kaona-p2-13-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("IMG_1.xmp.d")).unwrap();
         fs::write(dir.join("IMG_2.xmp"), "<x:xmpmeta/>").unwrap();
@@ -2043,20 +2063,20 @@ mod export_and_import_tests {
 }
 
 #[cfg(test)]
-mod path_safety_tests {
+mod audit_p2_restants_tests {
     use crate::files::*;
     use std::fs;
     use std::path::PathBuf;
 
     fn temp_dir(tag: &str) -> PathBuf {
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("kaona-tmp-{tag}-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kaona-p2r-{tag}-{}-{nonce}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
 
     #[test]
-    fn move_deletes_only_what_it_may() {
+    fn p2_12_move_deletes_only_what_it_may() {
         assert_eq!(move_source_removal(false, true), MoveSourceRemoval::Remove, "carte DCIM : choix acté");
         assert_eq!(move_source_removal(true, true), MoveSourceRemoval::Remove);
         assert_eq!(move_source_removal(true, false), MoveSourceRemoval::Trash, "hors DCIM : corbeille");
@@ -2064,8 +2084,8 @@ mod path_safety_tests {
     }
 
     #[test]
-    fn export_sidecar_never_overwrites() {
-        let dir = temp_dir("sidecar");
+    fn p2_17_export_sidecar_never_overwrites() {
+        let dir = temp_dir("p2-17");
         fs::write(dir.join("IMG_1.xmp"), "réglages du CR3").unwrap();
         let out = dir.join("IMG_1.jpg");
         fs::write(&out, b"jpeg").unwrap();
@@ -2083,14 +2103,14 @@ mod path_safety_tests {
     }
 
     #[test]
-    fn dcim_must_stay_under_its_mount() {
+    fn p2_14_dcim_must_stay_under_its_mount() {
         assert!(dcim_drive_type_ok(2) && dcim_drive_type_ok(3));
         for t in [0, 1, 4, 5, 6] {
             assert!(!dcim_drive_type_ok(t), "type de lecteur {t} sondé à tort");
         }
-        let mount = temp_dir("mount");
+        let mount = temp_dir("p2-14");
         fs::create_dir_all(mount.join("DCIM")).unwrap();
-        let outside = temp_dir("outside");
+        let outside = temp_dir("p2-14-ailleurs");
         let inside = dcim_inside_mount(&mount, &mount.join("DCIM")).unwrap();
         assert!(inside.ends_with("DCIM"));
         assert!(dcim_inside_mount(&mount, &mount).is_none(), "le point de montage lui-même");

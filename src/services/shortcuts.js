@@ -15,7 +15,7 @@ import { getCurrentLanguage } from './i18n.js';
 const STORAGE_KEY = 'kaona:shortcuts.v1';
 
 function emptyMap() {
-    return { tools: {}, commands: {} };
+    return { tools: {}, commands: {}, labels: {} };
 }
 
 let cache = null;
@@ -27,6 +27,7 @@ export function loadShortcutMap() {
         cache = {
             tools: raw && typeof raw.tools === 'object' && raw.tools ? { ...raw.tools } : {},
             commands: raw && typeof raw.commands === 'object' && raw.commands ? { ...raw.commands } : {},
+            labels: raw && typeof raw.labels === 'object' && raw.labels ? { ...raw.labels } : {},
         };
     } catch {
         cache = emptyMap();
@@ -134,22 +135,90 @@ export function commandShortcut(cmdId, fallback = '') {
 }
 
 /** Associe `combo` à la commande `cmdId` ('' = retirer). Renvoie la commande qui perd ce raccourci. */
-export function setCommandShortcut(cmdId, combo) {
+export function setCommandShortcut(cmdId, combo, label = '') {
     const m = loadShortcutMap();
-    const next = { tools: { ...m.tools }, commands: { ...m.commands } };
+    const next = { tools: { ...m.tools }, commands: { ...m.commands }, labels: { ...m.labels } };
     let previous = null;
     if (combo) {
         for (const [id, v] of Object.entries(next.commands)) {
             if (v === combo && id !== cmdId) {
                 previous = id;
                 delete next.commands[id];
+                delete next.labels[id];
             }
         }
     }
-    if (combo) next.commands[cmdId] = combo;
-    else delete next.commands[cmdId];
+    if (combo) {
+        next.commands[cmdId] = combo;
+        if (label) next.labels[cmdId] = label;
+    } else {
+        delete next.commands[cmdId];
+        delete next.labels[cmdId];
+    }
     saveShortcutMap(next);
     return previous;
+}
+
+/** Raccourcis choisis par l'utilisateur sur des éléments de l'interface : [{ id, combo, label }]. */
+export function elementShortcuts() {
+    const m = loadShortcutMap();
+    return Object.entries(m.commands)
+        .filter(([id]) => id.startsWith('ui:'))
+        .map(([id, combo]) => ({ id, combo, label: m.labels?.[id] || id }));
+}
+
+// --- Combinaisons interdites et conflits ------------------------------------------------------
+
+/** Touches de l'affichage d'une combinaison : « Mod+Shift+K » → ['Ctrl', 'Shift', 'K'] (['⌘', '⇧', 'K'] sur Mac). */
+export function comboKeys(combo, os = 'windows') {
+    if (!combo) return [];
+    const parts = String(combo).split('+');
+    if (os === 'macos') {
+        const map = { Mod: '⌘', Alt: '⌥', Shift: '⇧' };
+        return parts.map((p) => map[p] ?? p);
+    }
+    return parts.map((p) => (p === 'Mod' ? 'Ctrl' : p));
+}
+
+/**
+ * Raison pour laquelle une combinaison est refusée, ou ''.
+ * Ctrl+Alt+lettre est AltGr sur un clavier AZERTY ; ⌥+lettre tape un caractère sur Mac.
+ */
+export function forbiddenReason(combo, os = 'windows', fr = true) {
+    const parts = String(combo || '').split('+');
+    const key = parts[parts.length - 1];
+    const isChar = key.length === 1;
+    if (!isChar) return '';
+    if (os === 'macos' && parts.includes('Alt')) {
+        return fr ? '⌥ + lettre tape un caractère sur Mac : choisissez une autre combinaison.' : 'Option + letter types a character on Mac: pick another combination.';
+    }
+    if (os !== 'macos' && parts.includes('Alt') && parts.includes('Mod')) {
+        return fr ? 'Ctrl+Alt+lettre est AltGr sur un clavier AZERTY (il tape @, # ou €) : choisissez une autre combinaison.' : 'Ctrl+Alt+letter is AltGr on many keyboards (it types @, # or €): pick another combination.';
+    }
+    return '';
+}
+
+/** Raccourcis intégrés de Frame, qui passent après un raccourci choisi par l'utilisateur. */
+const BUILTIN_COMBOS = {
+    G: 'Grille', E: 'Loupe', C: 'Comparaison', N: 'Ensemble', D: 'Développement', R: 'Recadrer', K: 'Pinceau',
+    M: 'Dégradé linéaire', O: 'Incrustation', W: 'Balance des blancs', Y: 'Avant / Après', J: 'Écrêtage', I: 'Informations',
+    P: 'Retenue', X: 'Rejetée', U: 'Sans drapeau', F2: 'Renommage par lots', F6: 'Pellicule', F11: 'Plein écran', Tab: 'Panneaux',
+    'Mod+Z': 'Annuler', 'Mod+Y': 'Rétablir', 'Mod+P': 'Imprimer', 'Mod+B': 'Barre latérale', 'Mod+K': 'Palette de commandes', 'Mod+,': 'Réglages',
+};
+
+/** Raccourcis globaux par défaut des autres applis Kaona (Capture). */
+const OTHER_APP_GLOBALS = {
+    windows: { PrintScreen: 'Kaona Capture', 'Shift+PrintScreen': 'Kaona Capture', 'Mod+PrintScreen': 'Kaona Capture' },
+    macos: { 'Mod+Shift+2': 'Kaona Capture', 'Mod+Shift+7': 'Kaona Capture', 'Mod+Shift+8': 'Kaona Capture' },
+};
+
+/** Avertissement de conflit pour une combinaison (la saisie reste permise), ou ''. */
+export function conflictWarning(combo, os = 'windows', fr = true) {
+    const other = (OTHER_APP_GLOBALS[os === 'macos' ? 'macos' : 'windows'] || {})[combo];
+    if (other) return fr ? `Déjà un raccourci global de ${other}.` : `Already a global shortcut of ${other}.`;
+    const own = BUILTIN_COMBOS[combo];
+    if (own) return fr ? `Déjà utilisé dans Frame (${own}) : le nouveau raccourci passera avant.` : `Already used in Frame (${own}): the new shortcut takes precedence.`;
+    return '';
 }
 
 /** Commande personnalisée déclenchée par cette combinaison, ou null. */
@@ -167,7 +236,7 @@ export function commandForCombo(combo) {
  * (Retour arrière / Suppr), ou null (Échap, clic à côté).
  * `lettersOnly` : outils d'Edit (une lettre seule, sans modificateur).
  */
-export function captureShortcut({ title = '', current = '', lettersOnly = false, os = 'windows' } = {}) {
+export function captureShortcut({ title = '', current = '', lettersOnly = false, os = 'windows', withScope = false } = {}) {
     const fr = getCurrentLanguage() === 'fr';
     return new Promise((resolve) => {
         const backdrop = document.createElement('div');
@@ -175,18 +244,37 @@ export function captureShortcut({ title = '', current = '', lettersOnly = false,
         const hint = lettersOnly
             ? (fr ? 'Appuyez sur une lettre. Retour arrière : aucun raccourci. Échap : annuler.' : 'Press a letter. Backspace: no shortcut. Esc: cancel.')
             : (fr ? 'Appuyez sur la combinaison voulue. Retour arrière : retirer. Échap : annuler.' : 'Press the key combination. Backspace: remove. Esc: cancel.');
+        const scopeLabel = fr ? 'Partout (raccourci global)' : 'Everywhere (global shortcut)';
+        const scopeNote = fr ? 'Indisponible : Kaona Frame ne crée aucun raccourci global.' : 'Unavailable: Kaona Frame does not create global shortcuts.';
         backdrop.innerHTML = `
-            <div class="modal-card k-shortcut-capture" role="dialog" style="width:340px;">
+            <div class="modal-card k-shortcut-capture" role="dialog" style="width:360px;">
                 <div class="modal-header"><span class="modal-title"></span></div>
                 <div class="modal-body">
                     <div class="k-shortcut-capture-key" data-capture-key></div>
                     <div class="k-shortcut-capture-hint"></div>
+                    <div class="k-shortcut-capture-msg" data-capture-msg role="status"></div>
+                    ${withScope ? `<label class="k-shortcut-capture-scope"><input type="checkbox" disabled /><span>${scopeLabel}</span></label><div class="k-shortcut-capture-hint">${scopeNote}</div>` : ''}
                 </div>
             </div>`;
         backdrop.querySelector('.modal-title').textContent = title || (fr ? 'Raccourci clavier' : 'Keyboard shortcut');
         backdrop.querySelector('.k-shortcut-capture-hint').textContent = hint;
         const keyEl = backdrop.querySelector('[data-capture-key]');
-        keyEl.textContent = current ? formatCombo(current, os) : '—';
+        const msgEl = backdrop.querySelector('[data-capture-msg]');
+        const showKeys = (combo) => {
+            keyEl.textContent = '';
+            const keys = comboKeys(combo, os);
+            if (!keys.length) { keyEl.textContent = '—'; return; }
+            const wrap = document.createElement('span');
+            wrap.className = 'k-keys';
+            for (const k of keys) {
+                const el = document.createElement('span');
+                el.className = 'k-key';
+                el.textContent = k;
+                wrap.appendChild(el);
+            }
+            keyEl.appendChild(wrap);
+        };
+        showKeys(current);
         document.body.appendChild(backdrop);
 
         const done = (value) => {
@@ -201,14 +289,20 @@ export function captureShortcut({ title = '', current = '', lettersOnly = false,
             if (e.key === 'Backspace' || e.key === 'Delete') return done('');
             const combo = comboFromEvent(e);
             if (!combo) return;
-            if (lettersOnly) {
-                if (!/^[A-Z]$/.test(combo)) {
-                    keyEl.textContent = fr ? 'Une lettre seule' : 'A single letter';
-                    return;
-                }
+            if (lettersOnly && !/^[A-Z]$/.test(combo)) {
+                keyEl.textContent = fr ? 'Une lettre seule' : 'A single letter';
+                return;
             }
-            keyEl.textContent = formatCombo(combo, os);
-            setTimeout(() => done(combo), 160);
+            showKeys(combo);
+            const refused = forbiddenReason(combo, os, fr);
+            if (refused) {
+                msgEl.textContent = refused;
+                msgEl.dataset.kind = 'error';
+                return;
+            }
+            msgEl.textContent = conflictWarning(combo, os, fr);
+            msgEl.dataset.kind = 'warn';
+            setTimeout(() => done(combo), msgEl.textContent ? 900 : 160);
         };
         window.addEventListener('keydown', onKey, true);
         backdrop.addEventListener('pointerdown', (e) => {

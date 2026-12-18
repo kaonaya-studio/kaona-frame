@@ -4,7 +4,8 @@
 // Adresse :
 //   - KAONA_API_ADMIN_URL défini (origine https, sans chemin) : tous les PUT (paquets, .v2.sig, manifeste)
 //     y vont. Adresse invalide ou injoignable : le script s'arrête, sans se rabattre sur l'adresse publique.
-//   - Sinon : l'adresse publique (PUBLIC_API, sans variable pour la changer). Un paquet de plus de 95 Mo y
+//   - Sinon : l'adresse publique de kaona-api (VITE_KAONA_API, la même que celle de l'application ; absente,
+//     le script s'arrête). Un paquet de plus de 95 Mo y
 //     est refusé avant tout envoi ; il faut alors KAONA_API_ADMIN_URL.
 //   - Les relectures (ce que verra l'application) passent toujours par l'adresse publique.
 // Jeton (jamais affiché), dans cet ordre : KAONA_UPDATES_TOKEN_FRAME, KAONA_UPDATES_TOKEN_DARKROOM,
@@ -15,7 +16,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const APP = 'darkroom';
-export const PUBLIC_API = 'https://kaona-api.lucasmoreau.fr';
 export const ADMIN_API_EXAMPLE = 'https://admin.example.net';
 /** Variables du jeton propre à Frame, par priorité. */
 export const OWN_TOKEN_VARS = Object.freeze(['KAONA_UPDATES_TOKEN_FRAME', 'KAONA_UPDATES_TOKEN_DARKROOM', 'KAONA_UPDATES_TOKEN']);
@@ -43,21 +43,21 @@ const isLoopback = (host) => host === 'localhost' || host === '[::1]' || /^127(?
  * requête ni fragment. Renvoie l'origine (sans / final). Lève une erreur si l'adresse est inutilisable :
  * le jeton y est envoyé, une mauvaise adresse ne doit jamais servir.
  */
-export function parseAdminUrl(raw) {
+export function parseAdminUrl(raw, name = 'KAONA_API_ADMIN_URL') {
     let url;
     try {
         url = new URL(String(raw).trim());
     } catch {
-        throw new Error(`KAONA_API_ADMIN_URL invalide : « ${raw} » (attendu : ${ADMIN_API_EXAMPLE})`);
+        throw new Error(`${name} invalide : « ${raw} » (attendu : ${ADMIN_API_EXAMPLE})`);
     }
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback(url.hostname))) {
-        throw new Error(`KAONA_API_ADMIN_URL doit être en https (http seulement vers 127.0.0.1) : ${url.protocol}//${url.host}`);
+        throw new Error(`${name} doit être en https (http seulement vers 127.0.0.1) : ${url.protocol}//${url.host}`);
     }
     if (url.username || url.password) {
-        throw new Error("KAONA_API_ADMIN_URL ne doit pas contenir d'identifiants");
+        throw new Error(`${name} ne doit pas contenir d'identifiants`);
     }
     if ((url.pathname && url.pathname !== '/') || url.search || url.hash) {
-        throw new Error(`KAONA_API_ADMIN_URL : l'origine seule, sans chemin (${ADMIN_API_EXAMPLE})`);
+        throw new Error(`${name} : l'origine seule, sans chemin (${ADMIN_API_EXAMPLE})`);
     }
     return url.origin;
 }
@@ -68,7 +68,9 @@ export function parseAdminUrl(raw) {
  *   base : où partent les PUT ; readBase : l'adresse publique, pour les relectures.
  */
 export function resolvePublishTarget(env) {
-    const readBase = PUBLIC_API;
+    const configured = (env.VITE_KAONA_API || '').trim();
+    if (!configured) throw new Error('VITE_KAONA_API absente : adresse publique de kaona-api à mettre dans .env.local (voir .env.example)');
+    const readBase = parseAdminUrl(configured, 'VITE_KAONA_API');
     const admin = (env.KAONA_API_ADMIN_URL || '').trim();
     if (!admin) return { base: readBase, via: 'public', readBase };
     return { base: parseAdminUrl(admin), via: 'admin', readBase };

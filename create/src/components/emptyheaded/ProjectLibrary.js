@@ -367,8 +367,8 @@ export default function ProjectLibrary() {
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-[12px] text-amber-200">
                         <span>
                             {tx(
-                                'Connecte-toi avec ton Compte Kaona pour retrouver et synchroniser tous tes projets entre lucasmoreau.fr/visuals et Kaona Frame.',
-                                'Sign in with your Kaona Account to access and sync your projects between lucasmoreau.fr/visuals and Kaona Frame.',
+                                'Connecte-toi avec ton Compte Kaona pour retrouver et synchroniser tous tes projets entre ton compte en ligne et Kaona Frame.',
+                                'Sign in with your Kaona Account to access and sync your projects between your online account and Kaona Frame.',
                             )}
                         </span>
                         <div className="flex items-center gap-2">

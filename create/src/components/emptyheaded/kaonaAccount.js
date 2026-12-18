@@ -7,11 +7,15 @@
 //   4. Approbation d'un autre appareil Kaona (/v1/auth/device-code/lookup & approve)
 //
 // Une fois connecté, le jeton Bearer Kaona synchronise automatiquement tous les projets
-// entre https://lucasmoreau.fr/visuals et l'application de bureau Kaona Create.
+// entre le site configuré (VITE_KAONA_CLOUD_SITE) et l'application de bureau Kaona Create.
+
+import { serviceUrl } from '../../config/services.js';
 
 const STORAGE_KEY = 'kaona-create:account-session-v1';
-export const DEFAULT_KAONA_API = 'https://kaona-api.lucasmoreau.fr';
-export const DEFAULT_CLOUD_SITE = 'https://lucasmoreau.fr';
+/** kaona-api configuré pour ce build, ou '' (aucune requête directe n'est alors faite). */
+export const kaonaApiUrl = () => serviceUrl('api');
+/** Site de synchronisation configuré pour ce build, ou ''. */
+export const cloudSiteUrl = () => serviceUrl('cloudSite');
 
 const listeners = new Set();
 
@@ -143,8 +147,8 @@ export async function initKaonaSession() {
 
 /**
  * Appelle une action d'authentification Kaona ID :
- * - Sur l'application Windows : passe par le pont IPC Electron (ou directement `https://kaona-api.lucasmoreau.fr`)
- * - Sur le Web (`/visuals`) : passe par `/api/kaona/auth` (qui pose aussi le cookie de session) avec repli direct sur `https://kaona-api.lucasmoreau.fr`
+ * - Sur l'application Windows : passe par le pont IPC (ou directement kaona-api)
+ * - Sur le Web : passe par `/api/kaona/auth` (qui pose aussi le cookie de session) avec repli direct sur kaona-api
  */
 async function callKaonaAuth(action, body = {}, tokenOverride = null) {
     const token = tokenOverride ?? getKaonaAuthToken();
@@ -154,7 +158,7 @@ async function callKaonaAuth(action, body = {}, tokenOverride = null) {
         return window.kaonaCreateDesktop.kaonaAuthCall({ action, body, token });
     }
 
-    // 2. Web proxy route /api/kaona/auth on lucasmoreau.fr
+    // 2. Web proxy route /api/kaona/auth on the site's own origin
     if (!isDesktopApp()) {
         try {
             const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
@@ -178,14 +182,16 @@ async function callKaonaAuth(action, body = {}, tokenOverride = null) {
         }
     }
 
-    // 3. Direct call to https://kaona-api.lucasmoreau.fr
+    // 3. Direct call to the configured kaona-api
+    const apiBase = kaonaApiUrl();
+    if (!apiBase) throw new Error('service_not_configured');
     const isGet = action === 'me';
     const path = action === 'me' ? '/v1/me' : `/v1/auth/${action}`;
     const headers = { Accept: 'application/json' };
     if (!isGet) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch(`${DEFAULT_KAONA_API}${path}`, {
+    const res = await fetch(`${apiBase}${path}`, {
         method: isGet ? 'GET' : 'POST',
         headers,
         body: isGet ? undefined : JSON.stringify(body),

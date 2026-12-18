@@ -21,7 +21,7 @@ import { accessPromptAllowed, requestSendsApiKey } from './tauri-gates.js';
 
 const ACCESS_DENIED_RE = /^KAONA_ACCESS_DENIED\|(read|write)\|(.+)$/s;
 
-// La confirmation n'est proposée qu'après un geste de l'utilisateur
+// la confirmation n'est proposée qu'après un geste de l'utilisateur
 // (`accessPromptAllowed`), et jamais pour une tâche de fond (`{ allowPrompt: false }`).
 async function invoke(cmd, args, { allowPrompt = true } = {}) {
     try {
@@ -436,6 +436,16 @@ export async function createTauriPlatform() {
                 await invoke('window_start_dragging');
             } catch {
                 await getCurrentWindow().startDragging();
+            }
+        },
+
+        async startWindowResize(edge) {
+            const dirs = { n: 'North', s: 'South', e: 'East', w: 'West', ne: 'NorthEast', nw: 'NorthWest', se: 'SouthEast', sw: 'SouthWest' };
+            if (!dirs[edge]) return;
+            try {
+                await getCurrentWindow().startResizeDragging(dirs[edge]);
+            } catch {
+                /* le redimensionnement natif reste disponible sur les bords */
             }
         },
 

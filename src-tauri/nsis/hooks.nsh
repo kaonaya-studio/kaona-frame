@@ -42,7 +42,7 @@
   WriteRegStr HKCU "${KF_UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KF_UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${KF_UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
-  WriteRegStr HKCU "${KF_UNINST_KEY}" "URLInfoAbout" "https://kaona.lucasmoreau.fr/product/kaona-frame"
+  WriteRegStr HKCU "${KF_UNINST_KEY}" "URLInfoAbout" "https://github.com/kaonaya-studio/kaona-frame"
   WriteRegDWORD HKCU "${KF_UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KF_UNINST_KEY}" "NoRepair" 1
   ${If} $R2 != ""

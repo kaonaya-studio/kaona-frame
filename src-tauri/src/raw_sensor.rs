@@ -258,7 +258,7 @@ pub fn decode_raw_to_linear_rgb_f32(
 ) -> Result<(Vec<[f32; 3]>, usize, usize, RawSensorSummary), String> {
     let raw_source = RawSource::new(path)
         .map_err(|e| format!("Impossible d'ouvrir la source RAW {:?} : {}", path, e))?;
-    // Rawler 0.8.0 n'a plus de plafond (commenté dans `alloc_image!`), et
+    // rawler 0.8.0 n'a plus de plafond (commenté dans `alloc_image!`), et
     // un échec d'allocation arrête le processus (le profil release ne rattrape que les paniques). Les
     // dimensions annoncées par les IFD TIFF (DNG, CR2, NEF, ARW, ORF, RW2, PEF…) sont donc lues
     // avant toute allocation, sans rien décoder.

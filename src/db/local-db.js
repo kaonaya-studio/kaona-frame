@@ -1,7 +1,13 @@
 // Browser localStorage fallback with the exact same surface as sql-db.js.
 //
-// Repli navigateur : la version web n'a pas de trousseau, ses réglages vivent dans le
-// `localStorage` de l'origine.
+// Décision existante, documentée ici : la version web n'a pas
+// de trousseau. Le jeton de session Kaona (`kaona:session`) et la clé Immich (`kaona:immich_config`)
+// y restent en clair dans le `localStorage` de l'origine, et `createImmichClient({ keyInUrl: true })`
+// met la clé dans les adresses des aperçus (`filePath`, `previewPath`, `thumbPath`) pour que
+// `<img>` puisse les charger. C'est accepté tant que la version web n'est pas publiée sur un
+// domaine partagé. Avant toute publication de la version web :
+// garder ces secrets en mémoire seulement (ou derrière un serveur), et servir les aperçus Immich par
+// un relais qui ajoute `x-api-key` lui-même, comme le protocole `immich:` de l'application de bureau.
 
 import { normalizePhotoRecord } from './photo-record.js';
 

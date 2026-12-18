@@ -13,8 +13,11 @@
 // Tout ce qui est extérieur (réseau, navigateur, minuteurs, session) est injecté : le module se teste
 // sans Tauri et sans serveur.
 
+import { serviceHost } from '../config/services.js';
+
 export const APP_ID = 'kaona-frame';
-export const APPROVE_PAGE = 'kaona.lucasmoreau.fr/id/approve';
+/** Page d'approbation (sans schéma) sur le site configuré, ou '' quand il ne l'est pas. */
+export const approvePage = () => { const host = serviceHost('site'); return host ? `${host}/id/approve` : ''; };
 // Alphabet de kaona-api (src/pairing.js) : huit lettres et chiffres qui ne se confondent pas.
 const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-?[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_TOKEN_RE = /^[A-Za-z0-9_-]{16,200}$/;
@@ -31,7 +34,8 @@ function withDash(code) {
 /** La page n'existe qu'en anglais et en français. Le code reste dans le fragment, hors des journaux du serveur. */
 export function approvalUrl(code, locale) {
     const lang = locale === 'fr' ? '?lang=fr' : '';
-    return `https://${APPROVE_PAGE}${lang}#code=${code}`;
+    const page = approvePage();
+    return page ? `https://${page}${lang}#code=${code}` : '';
 }
 
 /**
@@ -64,7 +68,7 @@ export function createBrowserSignIn({
         return {
             waiting: Boolean(current),
             code: current && current.code ? current.code : null,
-            page: APPROVE_PAGE,
+            page: approvePage(),
             browserOpened: current ? current.browserOpened : null,
             error,
         };
@@ -156,6 +160,8 @@ export function createBrowserSignIn({
     async function start(locale) {
         drop();
         error = null;
+        // Sans site configuré, il n'y a aucune page à ouvrir : rien n'est demandé au serveur.
+        if (!approvePage()) return fail('unavailable');
         const attempt = { code: null, pollToken: null, url: null, browserOpened: null, timer: null };
         current = attempt;
         onChange();

@@ -1205,8 +1205,8 @@ mod tests {
     }
 
     /// Tranche contenant de multiples marqueurs SOI JPEG (FF D8 FF E0) sans marqueur EOI (FF D9).
-    /// La recherche reste linéaire : l'absence de FF D9 en aval arrête le scan immédiatement,
-    /// sans millions de comparaisons.
+    /// L'ancienne recherche quadratique O(N^2) pouvait bloquer le scan sur des millions de comparaisons.
+    /// Avec le correctif, l'absence de FF D9 en aval provoque un arrêt linéaire immédiat.
     #[test]
     fn jpeg_scan_with_many_soi_markers_without_eoi_terminates_instantly() {
         let mut malicious_slice = Vec::with_capacity(1024 * 1024);

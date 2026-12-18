@@ -89,10 +89,11 @@ import {
 
 import {
     BUG_REPORT_APP_VERSION,
-    BUG_REPORT_ENDPOINT,
+    bugReportEndpoint,
     buildBugReportPayload,
     validateBugReportInput,
 } from '../src/components/emptyheaded/bugReportApi.js';
+import { setServices } from '../src/config/services.js';
 import {
     STEM_DEFINITIONS,
     applyAutoStemAudioModToProject,
@@ -849,7 +850,10 @@ console.log('=== Kaona Create — Suite de Vérification & Tests ===');
         assert.ok(typeof bugLabel === 'string' && bugLabel.length > 0, `Missing window.reportBug in ${langMeta.code}`);
     }
 
-    assert.equal(BUG_REPORT_ENDPOINT, 'https://os.lucasmoreau.fr/api/kaona-os/bug-report');
+    setServices({ os: '' });
+    assert.equal(bugReportEndpoint(), '', 'Sans relais configuré, aucune adresse (le rapport n’est pas envoyé)');
+    setServices({ os: 'https://os.example.com' });
+    assert.equal(bugReportEndpoint(), 'https://os.example.com/api/kaona-os/bug-report');
     assert.equal(validateBugReportInput({ category: 'bug', message: 'short' }).ok, false, 'Rejects < 8 char bug messages');
     assert.equal(validateBugReportInput({ category: 'bug', message: 'Problème d’affichage reproductible sur calque.' }).ok, true);
     const builtBug = buildBugReportPayload({

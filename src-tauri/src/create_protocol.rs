@@ -1,12 +1,19 @@
-//! Le studio Animate (ex-Kaona Create) est servi depuis sa propre origine.
+//! le studio Animate (ex-Kaona Create) est servi depuis sa propre origine.
 //!
 //! - `kaona-create://localhost/…` sous macOS et Linux, `http://kaona-create.localhost/…` sous
 //!   Windows (convention des protocoles Tauri). Frame est sur `tauri://localhost` /
 //!   `http://tauri.localhost` : le cadre du studio est donc d'une **autre origine** que Frame et ne
 //!   peut plus lire la page hôte ni ses objets JavaScript.
-//! - Les commandes de la fenêtre restent hors de portée du studio : sa CSP n'autorise ni `ipc:` ni
-//!   `http://ipc.localhost`. `npm run verify:ipc` le vérifie dans l'application, par l'effet sur la
-//!   fenêtre.
+//! - L'IPC n'est **pas** absent du studio sur toutes les plateformes. Tauri marque ses scripts
+//!   d'initialisation `for_main_frame_only` : d'après les sources de wry 0.57.1, macOS et Linux le
+//!   respectent (non essayé dans l'application), mais **sous Windows wry les injecte aussi dans les
+//!   sous-cadres** (`with_initialization_script_for_main_only`). Le studio y a donc son propre
+//!   `__TAURI_INTERNALS__`, avec la clé d'invocation.
+//! - Sous Windows, ses appels n'aboutissent pas parce que sa CSP n'autorise ni `ipc:` ni
+//!   `http://ipc.localhost` : **ne pas les ajouter**, avec eux le studio commande la fenêtre. Le repli
+//!   de Tauri par `window.ipc.postMessage` reste lui aussi sans effet ; explication probable : wry
+//!   n'écoute que `WebMessageReceived` de la webview, pas celui des sous-cadres. `npm run verify:ipc`
+//!   vérifie l'ensemble dans l'application, par l'effet sur la fenêtre.
 //! - Seuls les fichiers de `create/` (copie de `public/create/` dans `dist/`) sont servis, par
 //!   `AssetResolver` : les ressources embarquées dans l'exécutable en production, le dossier
 //!   `frontendDist` en développement. Le chemin est validé avant (segments simples, pas de `..`, pas

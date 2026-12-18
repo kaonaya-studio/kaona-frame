@@ -428,7 +428,6 @@ export function appendSignatureAudioChain(existingList = [], chainId) {
                 mix: item.mix ?? base.mix,
                 params: { ...base.params, ...(item.params || {}) },
                 recipeName: chain.name.replace(/^\+\s*/, ''),
-                recipeColor: chain.accent,
             };
         })
         .filter(Boolean);

@@ -1,8 +1,10 @@
-// Test « effet visible » du studio Animate, dans la VRAIE application Windows (WebView2).
-// `npm run verify:ipc`.
+// test « effet visible » de l'IPC depuis le studio Animate, dans la VRAIE
+// application Windows (WebView2). `npm run verify:ipc`.
 //
-// Un navigateur seul (`test:e2e`) n'a pas d'IPC Tauri : « aucun effet » y serait vrai pour une
-// mauvaise raison. On regarde donc ce que les appels du studio font à la fenêtre.
+// Sous Windows, wry injecte les scripts d'initialisation de Tauri dans tous les sous-cadres : le
+// studio a son `__TAURI_INTERNALS__`. Regarder s'il existe ne prouve donc rien ; on regarde ce que
+// ses appels font à la fenêtre. Un navigateur seul (`test:e2e`) n'a pas d'IPC : « aucun effet » y
+// serait vrai pour une mauvaise raison.
 //
 // 1. Témoin : Frame appelle `set_fullscreen` puis `minimize`, l'effet se voit (puis est annulé).
 // 2. Le studio appelle les mêmes commandes avec les mêmes arguments : aucune n'aboutit, et la
@@ -165,7 +167,7 @@ async function main() {
             location.origin === ${JSON.stringify(STUDIO_ORIGIN)} && document.readyState === 'complete'
             && (document.getElementById('root')?.innerHTML.length || 0) > 2000`), 120000);
         assert.equal(await studio.evaluate('typeof window.__TAURI_INTERNALS__?.invoke'), 'function',
-            'le studio expose bien la fonction d\'appel IPC, dont le blocage est vérifié par l\'effet');
+            'Sous Windows, wry injecte les scripts de Tauri dans le studio (sinon, commentaire de create_protocol.rs à revoir)');
 
         // Les appels partent sans être attendus : ils restent normalement sans réponse.
         await studio.evaluate(`(() => {

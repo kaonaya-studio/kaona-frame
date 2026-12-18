@@ -1,0 +1,9 @@
+# Constats gitleaks ignorés un par un (empreinte commit:fichier:règle:ligne).
+# Adresses d'essai inventées des tests de réseau local, remplacées depuis par des adresses de documentation.
+e26747d325022b801f22410175d7c8e68feb266c:scripts/check.mjs:kaona-ip-privee-10:6423
+e26747d325022b801f22410175d7c8e68feb266c:src-tauri/src/roots.rs:kaona-ip-privee-10:1685
+e26747d325022b801f22410175d7c8e68feb266c:src-tauri/src/roots.rs:kaona-ip-privee-10:1686
+e26747d325022b801f22410175d7c8e68feb266c:src-tauri/src/roots.rs:kaona-ip-privee-10:1688
+e26747d325022b801f22410175d7c8e68feb266c:src-tauri/src/roots.rs:kaona-ip-privee-10:1689
+e26747d325022b801f22410175d7c8e68feb266c:src-tauri/src/roots.rs:kaona-ip-privee-10:1748
+e26747d325022b801f22410175d7c8e68feb266c:src-tauri/src/roots.rs:kaona-ip-privee-10:1809

@@ -1,10 +1,13 @@
 // =============================================================================
 // bugReportApi.js — Centralized Kaona OS Bug Report Relay Client (Pure JS)
 // Security: NEVER embed a third-party webhook URL in the client. Exclusively posts to the
-// centralized Kaona OS server relay (`https://os.lucasmoreau.fr/api/kaona-os/bug-report`).
+// centralized Kaona OS server relay (`/api/kaona-os/bug-report` on the configured Kaona OS origin).
 // =============================================================================
 
-export const BUG_REPORT_ENDPOINT = 'https://os.lucasmoreau.fr/api/kaona-os/bug-report';
+import { serviceUrl } from '../../config/services.js';
+
+/** Relay address, or '' when Kaona OS is not configured for this build. */
+export const bugReportEndpoint = () => serviceUrl('os', '/api/kaona-os/bug-report');
 // Le studio est l'onglet Animate de Kaona Frame : même identifiant que l'application hôte.
 export const BUG_REPORT_APP_NAME = 'kaona-frame';
 export const BUG_REPORT_APP_VERSION = (typeof window !== 'undefined' && window.kaonaCreateDesktop?.version)
@@ -83,7 +86,9 @@ export async function submitBugReport(input, fetchImpl = fetch) {
     if (fetchImpl === fetch && typeof window !== 'undefined' && typeof window.kaonaCreateDesktop?.submitBugReport === 'function') {
         return window.kaonaCreateDesktop.submitBugReport(built.payload);
     }
-    const res = await fetchImpl(BUG_REPORT_ENDPOINT, {
+    const endpoint = bugReportEndpoint();
+    if (!endpoint) throw new Error('service_not_configured');
+    const res = await fetchImpl(endpoint, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

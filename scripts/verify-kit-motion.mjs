@@ -51,7 +51,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 
 /**
  * `dist/` servi avec la CSP de l'application (celle de Tauri), pour que toute violation se voie.
- * Le studio Animate est servi sous `kaona-create.localhost` (une autre origine,
+ * le studio Animate est servi sous `kaona-create.localhost` (une autre origine,
  * comme le protocole `kaona-create` sous Tauri), depuis `dist/create/`, avec la CSP de ce protocole
  * (`src-tauri/animate-csp.json`). Seule adaptation au banc : le port, dans `frame-src` et `frame-ancestors`.
  */

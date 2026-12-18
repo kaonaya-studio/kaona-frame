@@ -899,7 +899,6 @@ select option {
 
 .zoom-pill.active {
   color: var(--lrc-accent);
-  text-decoration: underline;
 }
 
 /* Interrupteur de panneau (Switch On/Off) */
@@ -1805,6 +1804,11 @@ input[type="range"] {
 }
 
 /* Pistes chromatiques des curseurs */
+/* Track gradients and numeric fills run from minimum on the left to maximum on the right. */
+input[type="range"] {
+  direction: ltr;
+}
+
 input[type="range"].temp-track {
   background: linear-gradient(90deg, #2d64d8 0%, #858585 50%, #e2b42b 100%) !important;
 }

@@ -73,13 +73,13 @@ export function SidebarModeSwitch({
                 aria-pressed={mode === 'audio'}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[10.5px] font-semibold transition-all ${
                     mode === 'audio'
-                        ? 'border border-emerald-400/60 bg-emerald-500/20 text-emerald-100 shadow-sm'
+                        ? 'border border-(--k-accent)/60 bg-(--k-accent)/20 text-(--k-accent-soft) shadow-sm'
                         : 'border border-transparent text-white/50 hover:bg-white/5 hover:text-white/85'
                 }`}
                 title={tx('Mode Audio (Studio audio Kaona) : Pistes, Stems & Rack d’effets audio', 'Audio Mode (Kaona Audio Studio): Multitrack Stems & Audio FX Rack')}
             >
                 <span className="truncate">{aLabel}</span>
-                <span className={`rounded-full px-1.5 py-0.2 text-[9px] ${mode === 'audio' ? 'bg-emerald-400/30 text-emerald-100' : 'bg-white/10 text-white/45'}`}>
+                <span className={`rounded-full px-1.5 py-0.2 text-[9px] ${mode === 'audio' ? 'bg-(--k-accent)/30 text-(--k-accent-soft)' : 'bg-white/10 text-white/45'}`}>
                     {audioCount}
                 </span>
             </button>
@@ -115,8 +115,8 @@ function Eq3ResponseCurve({ params = {} }) {
     }, [params]);
 
     return (
-        <div className="my-1.5 overflow-hidden rounded-md border border-emerald-400/25 bg-[#07110e] p-1.5">
-            <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-emerald-300/70">
+        <div className="my-1.5 overflow-hidden rounded-md border border-(--k-accent)/25 bg-black/40 p-1.5">
+            <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-(--k-accent-soft)/70">
                 <span>20 Hz</span>
                 <span>100 Hz</span>
                 <span>1 kHz</span>
@@ -156,8 +156,8 @@ function Pump4CurveVisualizer({ params = {}, timeShown = 0 }) {
     const dotY = 52 - 5 - curEnv * 42;
 
     return (
-        <div className="my-1.5 overflow-hidden rounded-md border border-amber-400/25 bg-[#120d05] p-1.5">
-            <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-amber-300/80">
+        <div className="my-1.5 overflow-hidden rounded-md border border-(--k-accent)/25 bg-black/40 p-1.5">
+            <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-(--k-accent-soft)/80">
                 <span>PUMP-4 SIDECHAIN ENVELOPE</span>
                 <span>{Math.round(curEnv * 100)} %</span>
             </div>
@@ -176,8 +176,8 @@ function Gate16PatternGrid({ params = {}, timeShown = 0, tx }) {
     const activeStep = Math.floor(timeShown * rateHz) % 16;
 
     return (
-        <div className="my-1.5 rounded-md border border-amber-400/25 bg-[#120d05] p-1.5">
-            <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-amber-300/80">
+        <div className="my-1.5 rounded-md border border-(--k-accent)/25 bg-black/40 p-1.5">
+            <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-(--k-accent-soft)/80">
                 <span>TG-16 STEP SEQUENCER</span>
                 <span>{tx('PAS', 'STEP')} {activeStep + 1}/16</span>
             </div>
@@ -190,8 +190,8 @@ function Gate16PatternGrid({ params = {}, timeShown = 0, tx }) {
                             className={`h-5 rounded-[2px] border transition-colors ${
                                 val > 0.5
                                     ? isCurrent
-                                        ? 'border-white bg-amber-300'
-                                        : 'border-amber-400/40 bg-amber-400/70'
+                                        ? 'border-white bg-(--k-accent)'
+                                        : 'border-(--k-accent)/40 bg-(--k-accent)/70'
                                     : isCurrent
                                         ? 'border-white/60 bg-white/20'
                                         : 'border-white/10 bg-black/50'
@@ -302,13 +302,13 @@ export function AudioTracksSidebarContent({
         <>
             <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 px-3 py-2">
                 <div className="flex items-center gap-1.5">
-                    <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-300">{t('audio.tracksTitle')}</h2>
-                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-200">Kaona</span>
+                    <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-(--k-accent-soft)">{t('audio.tracksTitle')}</h2>
+                    <span className="rounded bg-(--k-accent)/15 px-1.5 py-0.5 text-[9px] font-semibold text-(--k-accent-soft)">Kaona</span>
                 </div>
                 <div className="flex flex-wrap gap-1">
                     <button
                         type="button"
-                        className="rounded-md border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-100 hover:bg-emerald-500/30"
+                        className="rounded-md border border-(--k-accent)/50 bg-(--k-accent)/20 px-2 py-0.5 text-[10.5px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/30"
                         onClick={() => onAddAudioFromPicker(null)}
                         title={tx('Importer un fichier audio (.wav, .flac, .mp3, .m4a, .ogg)', 'Import audio file (.wav, .flac, .mp3, .m4a, .ogg)')}
                     >
@@ -352,7 +352,7 @@ export function AudioTracksSidebarContent({
                         <button
                             type="button"
                             onClick={loadPcMusicLibrary}
-                            className="text-[9.5px] text-emerald-300 hover:underline"
+                            className="text-[9.5px] text-(--k-accent-soft) hover:underline"
                         >
                             {pcLibBusy ? 'Scan…' : tx('↻ Actualiser', '↻ Refresh')}
                         </button>
@@ -368,7 +368,7 @@ export function AudioTracksSidebarContent({
                             {pcLibFiles.map((item) => (
                                 <div
                                     key={item.path}
-                                    className="flex items-center justify-between gap-1.5 rounded border border-white/10 bg-white/[0.03] px-2 py-1 hover:border-emerald-400/40"
+                                    className="flex items-center justify-between gap-1.5 rounded border border-white/10 bg-white/[0.03] px-2 py-1 hover:border-(--k-accent)/40"
                                 >
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate font-medium text-white/90" title={item.path}>{item.name}</p>
@@ -377,7 +377,7 @@ export function AudioTracksSidebarContent({
                                     <button
                                         type="button"
                                         onClick={() => onImportLocalAudioPath?.(item, selectedAudioTarget !== 'master' ? selectedAudioTarget : null)}
-                                        className="shrink-0 rounded bg-emerald-500/25 px-2 py-0.5 text-[9.5px] font-semibold text-emerald-200 hover:bg-emerald-500/40"
+                                        className="shrink-0 rounded bg-(--k-accent)/25 px-2 py-0.5 text-[9.5px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/40"
                                     >
                                         {t('audio.importBtn')}
                                     </button>
@@ -393,7 +393,7 @@ export function AudioTracksSidebarContent({
                 <div
                     className={`rounded-lg border p-2.5 transition-colors ${
                         selectedAudioTarget === 'master'
-                            ? 'border-sky-400/60 bg-sky-500/[0.09]'
+                            ? 'border-(--k-accent)/60 bg-(--k-accent)/[0.09]'
                             : 'border-white/12 bg-white/[0.03] hover:border-white/25'
                     }`}
                 >
@@ -403,16 +403,16 @@ export function AudioTracksSidebarContent({
                             onClick={() => onSelectAudioTarget('master')}
                             className="flex items-center gap-1.5 text-left"
                         >
-                            <span className="h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+                            <span className="h-2.5 w-2.5 rounded-full bg-(--k-accent) shadow-[0_0_8px_var(--k-accent)]" />
                             <span className="text-[11px] font-bold tracking-wide text-white">{t('audio.masterBus')}</span>
-                            <span className="rounded bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200">
+                            <span className="rounded bg-(--k-accent)/20 px-1.5 py-0.5 text-[9px] font-semibold text-(--k-accent-soft)">
                                 {masterFxCount} FX
                             </span>
                         </button>
                         <button
                             type="button"
                             onClick={() => onSelectAudioTarget('master')}
-                            className="rounded border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-400/25"
+                            className="rounded border border-(--k-accent)/40 bg-(--k-accent)/15 px-2 py-0.5 text-[10px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/25"
                         >
                             Rack ▸
                         </button>
@@ -422,7 +422,7 @@ export function AudioTracksSidebarContent({
                     <div className="mt-2 grid grid-cols-5 gap-1 rounded bg-black/45 p-1.5">
                         {[
                             { k: 'sub', label: 'SUB', color: '#a855f7' },
-                            { k: 'bass', label: 'BASS', color: '#38bdf8' },
+                            { k: 'bass', label: 'BASS', color: 'var(--k-accent)' },
                             { k: 'mids', label: 'MIDS', color: '#34d399' },
                             { k: 'highs', label: 'HIGH', color: '#fbbf24' },
                             { k: 'rms', label: 'RMS', color: '#f472b6' },
@@ -467,7 +467,7 @@ export function AudioTracksSidebarContent({
                             key={track.id}
                             className={`rounded-lg border transition-colors ${
                                 isSelected
-                                    ? 'border-emerald-400/60 bg-emerald-500/[0.07]'
+                                    ? 'border-(--k-accent)/60 bg-(--k-accent)/[0.07]'
                                     : 'border-white/10 bg-white/[0.025]'
                             }`}
                         >
@@ -497,7 +497,7 @@ export function AudioTracksSidebarContent({
                                     type="button"
                                     onClick={() => updateTrack(track.id, { solo: !track.solo })}
                                     className={`h-5 w-5 rounded text-[9.5px] font-bold ${
-                                        track.solo ? 'bg-amber-400 text-black' : 'bg-white/10 text-white/60 hover:text-white'
+                                        track.solo ? 'bg-(--k-accent) text-black' : 'bg-white/10 text-white/60 hover:text-white'
                                     }`}
                                     title="Solo"
                                 >
@@ -520,7 +520,7 @@ export function AudioTracksSidebarContent({
                                     onClick={() => onSelectAudioTarget(track.id)}
                                     className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
                                         isSelected
-                                            ? 'bg-emerald-400/30 text-emerald-100'
+                                            ? 'bg-(--k-accent)/30 text-(--k-accent-soft)'
                                             : 'bg-white/10 text-white/65 hover:text-white'
                                     }`}
                                     title={tx('Éditer les effets audio de cette piste', 'Edit audio FX rack for this track')}
@@ -543,7 +543,7 @@ export function AudioTracksSidebarContent({
                                         {t('audio.ghostTrigger')}
                                     </p>
                                 ) : !audible && (
-                                    <p className="mb-1 text-[10px] text-amber-300/90">{t('audio.mutedTrack')}</p>
+                                    <p className="mb-1 text-[10px] text-(--k-accent-soft)/90">{t('audio.mutedTrack')}</p>
                                 )}
                                 <SliderComponent
                                     label={t('audio.trackGain')}
@@ -567,11 +567,11 @@ export function AudioTracksSidebarContent({
                                 />
 
                                 <div className="mt-1.5 space-y-1.5">
-                                    <div className="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider text-emerald-300/80">
+                                    <div className="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider text-(--k-accent-soft)/80">
                                         <span>Clips ({(track.clips || []).length})</span>
                                         <button
                                             type="button"
-                                            className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] text-emerald-200 hover:bg-emerald-500/25"
+                                            className="rounded border border-(--k-accent)/40 bg-(--k-accent)/15 px-1.5 py-0.5 text-[9.5px] text-(--k-accent-soft) hover:bg-(--k-accent)/25"
                                             onClick={() => onAddAudioFromPicker(track.id)}
                                         >
                                             {t('audio.addClip')}
@@ -593,7 +593,7 @@ export function AudioTracksSidebarContent({
                                                         {!isClipLinked && (
                                                             <button
                                                                 type="button"
-                                                                className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-200 hover:bg-amber-500/40"
+                                                                className="rounded bg-(--k-accent)/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/40"
                                                                 onClick={() => (onRelinkAudioClip ? onRelinkAudioClip(track.id, clip) : onAddAudioFromPicker(track.id))}
                                                                 title={t('audio.relink')}
                                                             >
@@ -614,15 +614,15 @@ export function AudioTracksSidebarContent({
                                                     {Number(clip.start || 0).toFixed(1)} s → {Number(clip.end || 0).toFixed(1)} s
                                                 </p>
                                                 {bpmInfo?.bpm > 0 && (
-                                                    <div className="my-1 flex flex-wrap items-center justify-between gap-1 rounded border border-emerald-400/25 bg-emerald-500/[0.08] px-2 py-1 text-[9.5px]">
-                                                        <span className="font-mono font-semibold text-emerald-200">
+                                                    <div className="my-1 flex flex-wrap items-center justify-between gap-1 rounded border border-(--k-accent)/25 bg-(--k-accent)/[0.08] px-2 py-1 text-[9.5px]">
+                                                        <span className="font-mono font-semibold text-(--k-accent-soft)">
                                                             <StudioIcon glyph="⚡" className="mr-1" />{bpmInfo.bpm} BPM · {(bpmInfo.beats || []).length} beats
                                                         </span>
                                                         {syncBpmFn && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => syncBpmFn(bpmInfo, clip)}
-                                                                className="rounded bg-emerald-400/25 px-1.5 py-0.5 font-semibold text-emerald-100 hover:bg-emerald-400/40"
+                                                                className="rounded bg-(--k-accent)/25 px-1.5 py-0.5 font-semibold text-(--k-accent-soft) hover:bg-(--k-accent)/40"
                                                             >
                                                                 {t('audio.syncBpm', { bpm: bpmInfo.bpm })}
                                                             </button>
@@ -697,13 +697,13 @@ export function AudioTracksSidebarContent({
                 })}
 
                 {tracks.length === 0 && (
-                    <div className="rounded-lg border border-dashed border-emerald-400/30 bg-emerald-500/[0.04] p-3 text-center">
-                        <p className="text-[11.5px] font-medium text-emerald-200">{t('audio.noTracks')}</p>
+                    <div className="rounded-lg border border-dashed border-(--k-accent)/30 bg-(--k-accent)/[0.04] p-3 text-center">
+                        <p className="text-[11.5px] font-medium text-(--k-accent-soft)">{t('audio.noTracks')}</p>
                         <p className="mt-1 text-[10.5px] text-white/55">{t('audio.noTracksSub')}</p>
                         <button
                             type="button"
                             onClick={() => onAddAudioFromPicker(null)}
-                            className="mt-2.5 rounded-md bg-emerald-400 px-3 py-1.5 text-[11px] font-bold text-[#071712] hover:bg-emerald-300"
+                            className="mt-2.5 rounded-md bg-(--k-accent) px-3 py-1.5 text-[11px] font-bold text-(--k-surface-2) hover:bg-white"
                         >
                             {t('audio.importMusicCta')}
                         </button>
@@ -713,7 +713,7 @@ export function AudioTracksSidebarContent({
 
             <div className="flex items-center justify-between border-t border-white/10 px-3 py-1.5 text-[10px] text-white/45">
                 <span>48 kHz Stereo · MP4 AAC</span>
-                <button type="button" onClick={onOpenTimeline} className="text-emerald-300 hover:underline">
+                <button type="button" onClick={onOpenTimeline} className="text-(--k-accent-soft) hover:underline">
                     {t('play.timeline')}
                 </button>
             </div>
@@ -827,13 +827,13 @@ export function AudioEffectsSidebarContent({
             <header className="space-y-1.5 border-b border-white/10 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                        <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-300">{t('audio.fxTitle')}</h2>
-                        <span className="rounded bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200">
+                        <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-(--k-accent-soft)">{t('audio.fxTitle')}</h2>
+                        <span className="rounded bg-(--k-accent)/20 px-1.5 py-0.5 text-[9px] font-semibold text-(--k-accent-soft)">
                             {targetLabel}
                         </span>
                     </div>
                     <select
-                        className="max-w-[54%] rounded-md border border-emerald-400/40 bg-[#0c1815] px-1.5 py-1 text-[11px] text-emerald-100"
+                        className="max-w-[54%] rounded-md border border-(--k-accent)/40 bg-black/40 px-1.5 py-1 text-[11px] text-(--k-accent-soft)"
                         value=""
                         aria-label={t('audio.addAudioFx')}
                         onChange={(e) => {
@@ -860,11 +860,7 @@ export function AudioEffectsSidebarContent({
                     <button
                         type="button"
                         onClick={() => onSelectAudioTarget('master')}
-                        className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                            effectiveTarget === 'master'
-                                ? 'bg-sky-400 text-[#06131c]'
-                                : 'bg-white/10 text-white/70 hover:bg-white/15 hover:text-white'
-                        }`}
+                        className={`kbtn kbtn--sm ${effectiveTarget === 'master' ? 'is-on' : ''}`}
                     >
                         MASTER ({(project.masterAudioEffects || []).length})
                     </button>
@@ -873,11 +869,7 @@ export function AudioEffectsSidebarContent({
                             key={tr.id}
                             type="button"
                             onClick={() => onSelectAudioTarget(tr.id)}
-                            className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                                effectiveTarget === tr.id
-                                    ? 'bg-emerald-400 text-[#061812]'
-                                    : 'bg-white/10 text-white/70 hover:bg-white/15 hover:text-white'
-                            }`}
+                            className={`kbtn kbtn--sm ${effectiveTarget === tr.id ? 'is-on' : ''}`}
                         >
                             {tr.name || `Audio ${i + 1}`} ({(tr.effects || []).length})
                         </button>
@@ -895,16 +887,11 @@ export function AudioEffectsSidebarContent({
                                 key={chain.id}
                                 type="button"
                                 onClick={() => addSignatureChain(chain.id)}
-                                className="flex items-center justify-between rounded border border-white/12 bg-white/[0.04] px-2 py-1 text-left text-[10px] font-semibold text-white/85 hover:border-emerald-400/50 hover:bg-emerald-500/15"
+                                className="kbtn !justify-between !px-2 !py-1.5 text-left"
                                 title={chain.description}
                             >
                                 <span className="truncate">{chain.name}</span>
-                                <span
-                                    className="ml-1 shrink-0 rounded px-1 py-0.2 text-[8px] font-bold"
-                                    style={{ background: `${chain.accent}25`, color: chain.accent }}
-                                >
-                                    {chain.badge}
-                                </span>
+                                <span className="ktag ml-1">{chain.badge}</span>
                             </button>
                         ))}
                     </div>
@@ -921,9 +908,9 @@ export function AudioEffectsSidebarContent({
                         <li
                             key={fx.id}
                             className={`relative mb-1.5 rounded-lg border transition-colors ${
-                                open ? 'border-emerald-400/40 bg-white/[0.045]' : 'border-white/10 bg-white/[0.02]'
+                                open ? 'border-white/25 bg-white/[0.045]' : 'border-white/10 bg-white/[0.02]'
                             }`}
-                            style={fx.recipeColor ? { borderLeftWidth: '3px', borderLeftColor: fx.recipeColor } : undefined}
+                            
                         >
                             <div className="flex items-center gap-1 px-2 py-1.5">
                                 <button
@@ -936,17 +923,12 @@ export function AudioEffectsSidebarContent({
                                 </button>
                                 <input
                                     type="checkbox"
-                                    className="accent-emerald-400"
+                                    className="accent-(--k-accent)"
                                     checked={fx.enabled !== false}
                                     onChange={(e) => patchFx(fx.id, { enabled: e.target.checked })}
                                     aria-label={trLabel(def.name)}
                                 />
-                                <span
-                                    className="rounded px-1 py-0.2 font-mono text-[9px] font-bold"
-                                    style={{ background: `${def.accent}25`, color: def.accent }}
-                                >
-                                    {def.model}
-                                </span>
+                                <span className="ktag font-mono">{def.model}</span>
                                 <button
                                     type="button"
                                     onClick={() => onSelectOpenAudioFx(open ? null : fx.id)}

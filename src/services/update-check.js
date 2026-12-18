@@ -7,7 +7,10 @@
 //   sans un clic (Paramètres › Télécharger et installer).
 // Jamais dans le paquet Microsoft Store (le Store met à jour) ni dans la version web.
 
-export const UPDATE_CHECK_URL = 'https://kaona-api.lucasmoreau.fr/v1/updates/darkroom/check';
+import { serviceUrl } from '../config/services.js';
+
+/** Adresse du manifeste, ou '' quand le serveur n'est pas configuré (aucune requête n'est alors faite). */
+export const updateCheckUrl = () => serviceUrl('api', '/v1/updates/darkroom/check');
 export const BACKGROUND_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export function updatePlatformKey(os) {
@@ -37,12 +40,14 @@ export async function fetchFrameUpdate({ fetchFn, os, version, timeoutMs = 3200 
     const doFetch = fetchFn || ((...a) => fetch(...a));
     const platKey = updatePlatformKey(os);
     const result = { ok: false, updateAvailable: false, latestVersion: version, downloadUrl: '', sha256: '', notes: '' };
+    const checkUrl = updateCheckUrl();
+    if (!checkUrl) return result;
     let timer = null;
     try {
         const ctl = typeof AbortController === 'function' ? new AbortController() : null;
         if (ctl) timer = setTimeout(() => ctl.abort(), timeoutMs);
         const resp = await doFetch(
-            `${UPDATE_CHECK_URL}?version=${encodeURIComponent(version)}&platform=${encodeURIComponent(platKey)}`,
+            `${checkUrl}?version=${encodeURIComponent(version)}&platform=${encodeURIComponent(platKey)}`,
             ctl ? { signal: ctl.signal } : {}
         );
         if (!resp || !resp.ok) return result;

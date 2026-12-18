@@ -151,7 +151,7 @@ export function estimateSyncBandwidth({ photoCount = 12, avgDngSizeMb = 48, avgP
 }
 
 /**
- * La clé API ne part en clair (`http://`) que vers le réseau local :
+ * la clé API ne part en clair (`http://`) que vers le réseau local :
  * `localhost`, `*.local`, `*.lan`, `*.home.arpa`, un nom sans point (`nas`), une adresse IPv4
  * privée, de bouclage ou locale au lien, ou une IPv6 de bouclage, locale unique (`fc00::/7`) ou
  * locale au lien. En HTTPS, toujours. Même règle côté Rust (`roots::immich_key_transport_ok`).
@@ -181,7 +181,7 @@ export function immichKeyTransportOk(url) {
  */
 /**
  * Client de l'API Immich.
- * - Application de bureau : `rustApi(path, { method, body })` (commande `immich_api`).
+ * - Application de bureau : `rustApi(path, { method, body })` (commande `immich_api`). 
  *   La clé reste côté Rust (trousseau), elle ne passe jamais par la webview. `config.hasApiKey`
  *   dit seulement qu'une clé est enregistrée.
  * - Version web : `fetch` direct avec la clé de `config.apiKey` (voir `local-db.js`).

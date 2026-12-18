@@ -377,7 +377,7 @@ function readGltfAccessor(json, buffers, accessorIdx) {
     return { data: out, count, numComps };
 }
 
-// Un même maillage peut être instancié par des milliers de nœuds ; le total
+// un même maillage peut être instancié par des milliers de nœuds ; le total
 // de triangles de la scène est donc plafonné (5 M), en plus des tailles de tampons.
 export const MODEL3D_MAX_TRIANGLES = 5_000_000;
 

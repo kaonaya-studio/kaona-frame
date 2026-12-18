@@ -1,7 +1,7 @@
 // Kaona Frame : pont entre l'onglet Animate (ce studio, ex-Kaona Create) et l'application hôte.
 //
-// Dans Frame, ce studio est servi depuis une AUTRE origine que Frame
-// (protocole `kaona-create`, voir src-tauri/src/create_protocol.rs). Il ne lit ni la page
+// dans Frame, ce studio est servi depuis une AUTRE origine que Frame
+// (protocole `kaona-create`, voir src-tauri/src/create_protocol.rs). Il ne peut plus lire la page
 // de Frame ni son IPC : il ne lui parle que par messages.
 //
 // 1. Ce script classique s'exécute avant le studio et envoie `hello` à la fenêtre parente.

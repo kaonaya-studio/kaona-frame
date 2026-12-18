@@ -155,3 +155,55 @@ html[data-perf="low"] .kng-cable .pulse, html[data-perf="low"] .kng-cable .pulse
     --kconfirm-fill: rgba(0, 0, 0, 0.28);
     --kconfirm-shine: rgba(255, 255, 255, 0.45);
 }
+
+/* Boutons du studio : forme et états des boutons de Kaona Capture (rayon 12 px, filet clair,
+   fond translucide, survol plus marqué), une seule teinte d'accent, jamais sur deux lignes. */
+.kbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(228, 228, 231, 0.92);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.kbtn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.kbtn:focus-visible { outline: 2px solid color-mix(in srgb, var(--k-accent) 70%, transparent); outline-offset: 1px; }
+.kbtn:disabled { opacity: 0.4; cursor: default; }
+.kbtn--accent,
+.kbtn.is-on {
+  border-color: color-mix(in srgb, var(--k-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--k-accent) 15%, transparent);
+  color: var(--k-accent-soft);
+  font-weight: 600;
+}
+.kbtn--accent:hover,
+.kbtn.is-on:hover { background: color-mix(in srgb, var(--k-accent) 25%, transparent); color: #fff; }
+.kbtn--icon { width: 28px; height: 28px; padding: 0; flex: none; }
+.kbtn--sm { padding: 3px 8px; border-radius: 9px; font-size: 10px; line-height: 14px; }
+.kbtn--block { width: 100%; }
+
+/* Étiquette de modèle ou de rubrique : une seule teinte, sans couleur propre à chaque effet. */
+.ktag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(228, 228, 231, 0.78);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}

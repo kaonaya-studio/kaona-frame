@@ -1491,7 +1491,7 @@ function decodeChannelPlane16Bit(u8, dv, chStart, chEnd, lw, lh, isPsb) {
     }
     return plane16;
 }
-// Budgets cumulés d'un PSD/PSB. Chaque calque était
+// budgets cumulés d'un PSD/PSB. Chaque calque était
 // plafonné à 100 Mpx, mais ni leur nombre ni leur total : un fichier de quelques Ko pouvait demander
 // des Gio. Le format lui-même s'arrête à 8 000 calques.
 export const PSD_MAX_LAYERS = 8000;

@@ -23,6 +23,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RELEASE_VERSION_RE, packageVersion, verifyUpdateFile } from './sign-update.mjs';
+import { localEnv } from './local-config.mjs';
+
+const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 import {
     APP,
     OWN_TOKEN_VARS,
@@ -98,7 +101,7 @@ export function collectPackages(inputs, version, log = () => {}) {
  */
 export async function publish({
     argv,
-    env = process.env,
+    env = localEnv(rootDir),
     fetchImpl = globalThis.fetch,
     log = console.log,
     error = console.error,

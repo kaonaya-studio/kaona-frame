@@ -6999,7 +6999,7 @@ export function renderLayerStudioHtml(studio, studioContext = {}) {
                                     data-ps-tool="${escapeHtml(tool.id)}"
                                     title="${escapeHtml(tool.label)}${shownKey ? ` (${escapeHtml(shownKey)})` : ''} · clic droit : sous-outils et raccourci">
                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${tool.svg}</svg>
-                                <span class="ps-tool-key">${escapeHtml(shownKey)}</span>
+                                <span class="ps-tool-key" aria-hidden="true">${escapeHtml(shownKey)}</span>
                                 ${tool.hasFlyout || tool.hiddenInCompactDock ? '<span class="ps-flyout-corner" aria-hidden="true">◢</span>' : ''}
                             </button>
                         `;

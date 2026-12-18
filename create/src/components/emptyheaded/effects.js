@@ -3105,7 +3105,7 @@ vec4 effect(vec2 uv) {
     ...CREATE_FILM_EFFECTS,
 ];
 
-// Table sans prototype. Un projet ou une archive `.kaonacreate` qui nomme un
+// table sans prototype. Un projet ou une archive `.kaonacreate` qui nomme un
 // effet `constructor`, `toString` ou `__proto__` ne trouve rien (au lieu d'une fonction d'Object).
 export const EFFECT_BY_TYPE = Object.freeze(Object.assign(Object.create(null), Object.fromEntries(EFFECT_TYPES.map((e) => [e.type, e]))));
 

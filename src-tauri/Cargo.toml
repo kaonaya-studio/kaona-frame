@@ -2,7 +2,7 @@
 name = "kaona-darkroom"
 version = "2.4.1"
 description = "Kaona Frame (ex-Kaona Darkroom) — Catalogage et développement photo RAW/DNG/ProRAW 14/16-bit sur GPU & Atelier Multi-Calques 16/32-bit, compagnon de Kaona Lens"
-authors = ["Lucas Moreau (Kaonaya) <contact@lucasmoreau.fr>"]
+authors = ["Lucas Moreau (Kaonaya)"]
 license = "FSL-1.1-ALv2"
 edition = "2021"
 rust-version = "1.89"

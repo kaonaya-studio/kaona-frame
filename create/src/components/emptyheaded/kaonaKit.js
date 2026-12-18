@@ -39,7 +39,8 @@ export function motionBlocked({ playing = false } = {}) {
 }
 
 /**
- * Garde-fous de Frame (`kaona-calm`, `kaona-lite`, `data-perf="low"`) : le studio est d'une autre origine que Frame et ne lit plus sa page. C'est `public/frame-embed.js`
+ * Garde-fous de Frame (`kaona-calm`, `kaona-lite`, `data-perf="low"`) : désormais,
+ * le studio est d'une autre origine que Frame et ne lit plus sa page. C'est `public/frame-embed.js`
  * qui les pose sur le <html> du studio, à chaque message `guards` du pont. Conservée pour l'appel de
  * Studio.js : plus rien à observer ici.
  */

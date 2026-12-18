@@ -1,5 +1,6 @@
 // Garde-fous de la plateforme Tauri, sans dépendance à `@tauri-apps/*` (testés par `npm run check`).
 //
+// Audit de sécurité du 02/12 :
 // - Une confirmation d'accès n'est proposée qu'après un geste de l'utilisateur, jamais pour
 //   une tâche de fond (écriture XMP automatique) ni avant le premier clic de la session.
 // - La confirmation réseau dit si une clé d'API part avec la requête.

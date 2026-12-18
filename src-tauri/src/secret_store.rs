@@ -1,7 +1,7 @@
 //! Secrets de l'utilisateur dans le trousseau du système.
 //!
-//! Le jeton de session Kaona et la clé d'API Immich sont rangés, jamais dans la table
-//! `settings` du catalogue, dans le Gestionnaire d'identification (Windows), le Trousseau
+//! Le jeton de session Kaona et la clé d'API Immich ne sont plus rangés en clair dans la table
+//! `settings` du catalogue : ils vont dans le Gestionnaire d'identification (Windows), le Trousseau
 //! (macOS) ou le Secret Service (Linux), sous le compte de l'utilisateur.
 //!
 //! Le code ne contient que le nom des entrées, jamais leur valeur. Deux tiroirs distincts :
@@ -18,7 +18,7 @@ const LOCAL_SERVICE: &str = "com.kaona.darkroom.local";
 /// Entrées connues du trousseau (lues et écrites par Rust).
 const ALLOWED: &[&str] = &["kaona-session-token", "immich-api-key"];
 
-/// Seules entrées accessibles depuis le frontend. La clé Immich n'en fait
+/// Seules entrées accessibles depuis le frontend. la clé Immich n'en fait
 /// plus partie ; Rust la range (`set_immich_credentials`) et s'en sert seul (`immich_api`, `immich:`).
 const FRONTEND_ALLOWED: &[&str] = &["kaona-session-token"];
 

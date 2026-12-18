@@ -349,7 +349,9 @@ pub fn scan_paths(
 
 /// Dossier des aperçus du mode ligne de commande / MCP.
 ///
-/// Dans le cache de l'utilisateur, accessible à lui seul (jamais dans le dossier temporaire partagé).
+/// Auparavant `<tmp>/kaona-darkroom-cli-previews` : un nom fixe dans le dossier temporaire partagé,
+/// qu'un autre compte d'un Linux multi-utilisateur pouvait créer à l'avance (ou remplacer par un lien)
+/// pour lire ou substituer les aperçus. Le cache de l'utilisateur n'est accessible qu'à lui.
 fn cli_preview_dir() -> PathBuf {
     if let Some(cache) = dirs::cache_dir() {
         let dir = cache.join("com.kaona.darkroom").join("cli-previews");

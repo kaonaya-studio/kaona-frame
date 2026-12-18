@@ -549,15 +549,6 @@
   white-space: nowrap;
 }
 
-/* Windows « Effets de transparence » désactivé : un peu plus dense, mais toujours en verre
-   (avant : 97 % opaque, ce qui donnait des fenêtres pleines sur certains postes). */
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --gl-bg: rgba(24, 26, 33, 0.8);
-    --gl-bg-strong: rgba(20, 22, 28, 0.88);
-  }
-}
-
 /* Sélecteur de couleur dans les fenêtres : pastille arrondie, pas de bord blanc. */
 :root:root .modal-card input[type="color"] {
   height: 32px !important;
@@ -588,7 +579,6 @@
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
 }
 
 :root:root .ps-options-right {

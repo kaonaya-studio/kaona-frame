@@ -2,9 +2,10 @@
 // Architecture multiplateforme Tauri 2 (Rust + Vite + WebGL2)
 // Compagnon bureau de Kaona Lens.
 
+import { ACCENT_SETTING, applyAccent } from './services/accent.js';
 import { createPlatform } from './hosts/index.js';
 import { extractTiffLayerSourceData } from './hosts/tiff-writer.js';
-import { createKaonaClient, DEFAULT_KAONA_API_URL, kaonaBaseUrlKind } from './kaona-client/index.js';
+import { createKaonaClient, defaultKaonaApiUrl, kaonaBaseUrlKind } from './kaona-client/index.js';
 import { createBrowserSignIn } from './kaona-client/browser-sign-in.js';
 import { fetchFrameUpdate, BACKGROUND_UPDATE_INTERVAL_MS } from './services/update-check.js';
 import { DNG_COMPRESSION_LABELS } from './hosts/dng-parser-js.js';
@@ -33,19 +34,50 @@ import {
 } from './services/kaona-kit-bridge.js';
 import { openLiveFilterWindow, cancelLiveFilter, isLiveFilterOpen, applyLiveFilterToCanvas } from './ui/live-filter-window.js';
 import { canvasFingerprint, cloneCanvas, freezeLiveFilters, hasLiveFilters, liveFiltersStale, rebakeLiveFilters, recordLiveFilter, snapshotBefore } from './studio/live-filter-stack.js';
-import { captureShortcut, commandForCombo, commandShortcut, comboFromEvent, formatCombo, setCommandShortcut, toolGroupForKey } from './services/shortcuts.js';
+import { captureShortcut, commandForCombo, commandShortcut, comboFromEvent, elementShortcuts, formatCombo, setCommandShortcut, toolGroupForKey } from './services/shortcuts.js';
 import { createDefaultLayerEffects } from './studio/psd-codec.js';
 import { runStudioWorkerTask } from './services/worker-pool.js';
 import { showPsdLoadingPanel } from './ui/psd-loading-panel.js';
 import { iconSvg } from './ui/icons.js';
+import {
+    SHELL_APPEARANCE_SETTING,
+    SHELL_RAIL_SETTING,
+    histogramBars,
+    isRailShortcut,
+    isRoundWindow,
+    renderResizeHandlesHtml,
+    normalizeAppearance,
+    railShortcutLabel,
+    renderNavCountHtml,
+    renderNavFootHtml,
+    renderNavItemHtml,
+    renderNavKbdHtml,
+    renderNavMiniButtonHtml,
+    renderNavTitleHtml,
+    renderPhotoDetailsHtml,
+    renderWindowControlsHtml,
+} from './ui/app-shell.js';
+import {
+    NAV_SECTIONS_SETTING,
+    SHELL_SPLITS_SETTING,
+    applyNavSections,
+    applySplitWidths,
+    mountShellSplits,
+    normalizeCollapsed,
+    normalizeSplits,
+} from './ui/shell-layout.js';
+import { installSmartScrollbars, renderShortcutKeys } from './ui/smart-scrollbars.js';
+import './ui/aura-g.js';
+import { installAura } from './ui/aura-bind.js';
+import { mountShellOverlay } from './ui/shell-overlay.js';
 import { renderKaonaAvatarHtml } from './ui/kaona-avatar.js';
 import {
     FRAME_PRODUCT_NAME,
+    FRAME_TABS,
     frameTabForModule,
     isDarkroomModule,
     isFrameWorkspaceModule,
     loadFrameWorkspace,
-    renderFrameTabsHtml,
 } from './frame/frame-tabs.js';
 import {
     configureLutLibrary,
@@ -543,6 +575,11 @@ const state = {
 
     // Kaona Suite Design System, Atelier Calques Multi-Projets (.PSD) & Kaona Connect Multi-Appareils
     uiTheme: 'aura',
+    // Coque : barre latérale repliée en rail (Ctrl B) et apparence sombre ou clair adouci.
+    shellRail: false,
+    shellWidths: {},
+    navCollapsed: {},
+    appearance: 'dark',
     livingCover: false,
     // « Réduire les animations » : pose `html.kaona-calm`, le garde-fou du kit (aucun geste animé).
     reduceMotion: false,
@@ -2611,14 +2648,9 @@ function renderBrandHtml(extraClass = '') {
         </div>`;
 }
 
-/** Vrai quand la sidebar gauche (Bibliothèque, Développement) est affichée et porte donc le logo. */
+/** Vrai quand la barre latérale est dépliée : elle porte le logo. Repliée en rail, le logo passe en haut du contenu. */
 function sidebarShowsBrand() {
-    return (state.module === 'library' || state.module === 'develop') && !state.leftCollapsed;
-}
-
-/** En-tête de la sidebar gauche : logo Kaona Frame, sous la barre (feux tricolores macOS compris). */
-function renderSidebarBrandHtml() {
-    return `<div class="k-side-brand">${renderBrandHtml('k-side-brand__brand')}</div>`;
+    return !state.shellRail;
 }
 
 /** Vue administrateur : rôle lu dans `/v1/auth/me`, sauf « Aperçu utilisateur standard ». */
@@ -2626,36 +2658,273 @@ function isAdminView() {
     return state.isKaonaAdmin === true && state.previewNonAdmin !== true;
 }
 
-function renderSidebarSettingsFooterHtml() {
-    const label = t('settings.button');
-    const isMac = detectRuntimeOs(state.platform) === 'macos';
-    const kbd = isMac ? '⌘,' : 'Ctrl+,';
+const SHELL_WORKSPACE_ICONS = Object.freeze({ develop: 'aperture', layers: 'layers', motion: 'film', sample: 'palette' });
+const SHELL_SMART_FILTERS = Object.freeze([
+    { id: 'all', icon: 'image', label: 'Toutes les photographies' },
+    { id: 'picks', icon: 'flag', label: 'Photos retenues (Picks)' },
+    { id: 'five_stars', icon: 'star', label: 'Photographies 5 étoiles' },
+    { id: 'dng', icon: 'aperture', label: 'RAW / Apple ProRAW (.DNG)' },
+    { id: 'mobile_immich', icon: 'cloud', label: 'Kaona Lens × Immich' },
+    { id: 'virtual_copies', icon: 'copy', label: 'Copies virtuelles' },
+    { id: 'psd_projects', icon: 'layers', label: 'Projets multi-calques (.PSD)' },
+    { id: 'rejected', icon: 'x', label: 'Photos rejetées (X)' },
+]);
+
+function shellSmartFilterCount(id) {
+    const photos = state.photos;
+    if (id === 'all') return photos.length;
+    if (id === 'picks') return photos.filter((p) => Number(p.flag) === 1).length;
+    if (id === 'five_stars') return photos.filter((p) => Number(p.rating) >= 5).length;
+    if (id === 'dng') return photos.filter((p) => (p.format || '').toUpperCase().includes('DNG')).length;
+    if (id === 'mobile_immich') return photos.filter((p) => p.syncSource === 'immich_kaona' || (p.folder || '').includes('Immich')).length;
+    if (id === 'virtual_copies') return photos.filter((p) => Boolean(p.virtualCopyOf || p.virtualCopyName)).length;
+    if (id === 'psd_projects') return photos.filter((p) => (p.format || '').toUpperCase() === 'PSD' || Boolean(p.psdProjectId)).length;
+    if (id === 'rejected') return photos.filter((p) => Number(p.flag) === -1).length;
+    return 0;
+}
+
+/** Titre du contenu : la collection, le dossier ou le filtre actif. */
+function shellCollectionTitle() {
+    if (state.activeCollectionId) {
+        const col = state.collections.find((c) => c.id === state.activeCollectionId);
+        if (col) return { label: col.name, noI18n: true };
+    }
+    if (state.activeFolder) {
+        const parts = String(state.activeFolder).split(/[\\/]/).filter(Boolean);
+        return { label: parts[parts.length - 1] || state.activeFolder, noI18n: true };
+    }
+    const smart = SHELL_SMART_FILTERS.find((f) => f.id === state.smartFilter);
+    if (smart) return { label: smart.label, noI18n: false };
+    const sc = DEFAULT_SMART_COLLECTIONS.find((c) => c.id === state.smartFilter);
+    if (sc) return { label: sc.name, noI18n: false };
+    const alb = (state.customSmartAlbums || []).find((c) => c.id === state.smartFilter);
+    if (alb) return { label: alb.name, noI18n: true };
+    return { label: 'Toutes les photographies', noI18n: false };
+}
+
+/** Catalogue, dossiers et collections : les mêmes entrées et commandes que l'ancien panneau gauche. */
+function renderShellCollectionsHtml() {
+    const catalog = SHELL_SMART_FILTERS.map((f) => {
+        const isAll = f.id === 'all';
+        const active = isAll
+            ? (!state.activeFolder && !state.activeCollectionId && state.smartFilter === 'all')
+            : state.smartFilter === f.id;
+        return renderNavItemHtml({
+            icon: f.icon,
+            label: f.label,
+            active,
+            trailing: renderNavCountHtml(shellSmartFilterCount(f.id)),
+            attrs: `data-smart-filter="${escapeHtml(f.id)}"`,
+        });
+    }).join('');
+
+    const immich = state.immichBridgeEnabled ? `
+        ${renderNavTitleHtml('Pont Immich', renderNavMiniButtonHtml({ id: 'lib-config-immich-btn', icon: 'gear', title: 'Configurer Immich & Nextcloud' }), 'immich')}
+        ${renderNavItemHtml({ icon: 'refresh', label: 'Synchroniser Kaona Lens', attrs: 'id="lib-sync-immich-now-btn"', trailing: renderNavCountHtml(shellSmartFilterCount('mobile_immich')) })}
+    ` : '';
+
+    const systemFolders = state.detectedSystemFolders.map((df) => renderNavItemHtml({
+        icon: 'zap',
+        label: df.label,
+        noI18n: true,
+        trailing: renderNavCountHtml(df.exists ? '•' : '+'),
+        attrs: `data-mount-system-folder="${escapeHtml(df.path)}" title="${escapeHtml(df.path)}"`,
+    })).join('');
+    const treeRoots = buildDiskFolderTree(state.photos);
+    const renderTree = (nodes, depth = 0) => (nodes || []).map((nd) => `
+        ${renderNavItemHtml({
+            icon: 'folder',
+            label: nd.name,
+            noI18n: true,
+            active: state.activeFolder === nd.path,
+            trailing: renderNavCountHtml(nd.totalCount ?? nd.directCount ?? 0),
+            attrs: `data-folder-path="${escapeHtml(nd.path)}" title="${escapeHtml(nd.path)}" style="--k-depth:${Math.min(4, depth)}"`,
+        })}
+        ${Array.isArray(nd.children) && nd.children.length ? renderTree(nd.children, depth + 1) : ''}
+    `).join('');
+    const folders = treeRoots.length > 0
+        ? renderTree(treeRoots, 0)
+        : state.folders.map((f) => renderNavItemHtml({
+            icon: 'folder',
+            label: f.name,
+            noI18n: true,
+            active: state.activeFolder === f.path,
+            trailing: renderNavCountHtml(f.photoCount),
+            attrs: `data-folder-path="${escapeHtml(f.path)}" title="${escapeHtml(f.path)}"`,
+        })).join('');
+
+    const smartCollections = DEFAULT_SMART_COLLECTIONS.map((sc) => renderNavItemHtml({
+        icon: 'sparkles',
+        label: sc.name,
+        active: state.smartFilter === sc.id,
+        trailing: renderNavCountHtml(state.photos.filter((p) => matchesSmartCollection(p, getPhotoDevelopSettings(p), sc.id)).length),
+        attrs: `data-smart-filter="${escapeHtml(sc.id)}" title="${escapeHtml(sc.description)}"`,
+    })).join('');
+    const customAlbums = (state.customSmartAlbums || []).map((alb) => renderNavItemHtml({
+        icon: 'zap',
+        label: alb.name,
+        noI18n: true,
+        active: state.smartFilter === alb.id,
+        trailing: renderNavCountHtml(state.photos.filter((p) => evaluateSmartAlbumRules(p, alb)).length),
+        attrs: `data-smart-filter="${escapeHtml(alb.id)}"`,
+    })).join('');
+    const manual = state.collections.map((c) => {
+        const isTarget = state.targetCollectionId === c.id || (!state.targetCollectionId && state.collections[0]?.id === c.id);
+        const target = `<button type="button" class="k-nav__mini k-nav__target${isTarget ? ' is-on' : ''}" data-set-target-col="${escapeHtml(c.id)}" title="Définir comme Collection Cible (touche B)" aria-pressed="${isTarget ? 'true' : 'false'}">${iconSvg('target', { size: 13 })}</button>`;
+        return renderNavItemHtml({
+            tag: 'div',
+            icon: 'star',
+            label: c.name,
+            noI18n: true,
+            active: state.activeCollectionId === c.id,
+            trailing: `${target}${renderNavCountHtml((c.photoIds || []).length)}`,
+            attrs: `role="button" tabindex="0" data-collection-id="${escapeHtml(c.id)}"`,
+        });
+    }).join('');
+
     return `
-        <div class="k-sidebar-settings-footer">
-            <button
-                type="button"
-                class="k-sidebar-settings-btn"
-                id="open-settings-btn"
-                data-no-i18n="true"
-                aria-label="${escapeHtml(label)}"
-                title="${escapeHtml(label)} — ${FRAME_PRODUCT_NAME} v${escapeHtml(KAONA_DARKROOM_VERSION_INFO.version)} (${kbd})"
-            >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="2.3" stroke="currentColor" stroke-width="1.35" />
-                    <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
-                </svg>
-                <span>${escapeHtml(label)}</span>
-                <span class="k-sidebar-settings-kbd">${kbd}</span>
-            </button>
-        </div>
+        ${renderNavTitleHtml('Catalogue', `${renderNavMiniButtonHtml({ id: 'lib-import-files-btn', icon: 'plus', title: 'Ajout direct rapide de fichiers' })}${renderNavMiniButtonHtml({ id: 'lib-import-review-btn', icon: 'download', title: 'Fenêtre de Revue avant Importation & Cartes SD DCIM (Ctrl+Shift+I)' })}`, 'catalog')}
+        ${catalog}
+        ${immich}
+        ${renderNavTitleHtml('Dossiers', `${renderNavMiniButtonHtml({ id: 'lib-relink-missing-btn', icon: 'link', title: 'Vérifier les fichiers déplacés et relocaliser automatiquement un dossier manquant' })}${renderNavMiniButtonHtml({ id: 'lib-import-folder-btn', icon: 'plus', title: 'Ajouter un dossier' })}`, 'folders')}
+        ${systemFolders}
+        ${folders}
+        ${renderNavTitleHtml('Collections', `${renderNavMiniButtonHtml({ id: 'lib-smart-album-builder-btn', icon: 'zap', title: "Constructeur d'Albums Intelligents sur mesure (+ Smart Album)" })}${renderNavMiniButtonHtml({ id: 'lib-keywords-painter-btn', icon: 'tag', title: 'Mots-clés hiérarchiques (lr:hierarchicalSubject) & Peintre de grille' })}${renderNavMiniButtonHtml({ id: 'lib-new-collection-btn', icon: 'plus', title: 'Nouvelle collection' })}`, 'collections')}
+        ${manual}
+        ${smartCollections}
+        ${customAlbums}
     `;
 }
 
+/** Barre latérale : marque, espaces de travail, modules de Develop, collections et pied. */
+function renderShellNavHtml() {
+    const activeTab = frameTabForModule(state.module);
+    const runtimeOs = detectRuntimeOs(state.platform);
+    const workspaces = FRAME_TABS.filter((tab) => !tab.hidden || tab.id === activeTab).map((tab) => renderNavItemHtml({
+        icon: SHELL_WORKSPACE_ICONS[tab.id] || 'grid',
+        label: tab.label,
+        noI18n: true,
+        active: tab.id === activeTab,
+        extraClass: `k-facet-pill k-frame-tab${tab.id === activeTab ? ' active' : ''}`,
+        attrs: `role="tab" id="${tab.domId}" data-frame-tab="${tab.id}" aria-selected="${tab.id === activeTab ? 'true' : 'false'}" title="${escapeHtml(t(`frame.tab.${tab.id}.hint`))}"`,
+    })).join('');
+    const isDarkroom = isDarkroomModule(state.module);
+    const modules = isDarkroom ? `
+        ${renderNavTitleHtml('Modules', '', 'modules')}
+        <nav class="module-picker k-nav__group" aria-label="Develop">
+            ${[
+                { id: 'library', icon: 'grid', label: 'Bibliothèque', key: 'G', title: '' },
+                { id: 'develop', icon: 'sun', label: 'Développement', key: 'D', title: '' },
+                { id: 'print', icon: 'image', label: 'Tirage', key: 'P', title: "Studio d'Impression Fine-Art &amp; Planche-Contact (Ctrl+P)" },
+            ].map((m) => renderNavItemHtml({
+                icon: m.icon,
+                label: m.label,
+                active: state.module === m.id,
+                extraClass: `module-btn${state.module === m.id ? ' active' : ''}`,
+                trailing: renderNavKbdHtml(m.key),
+                attrs: `data-action="switch-module" data-module="${m.id}"${m.title ? ` title="${m.title}"` : ''}`,
+            })).join('')}
+        </nav>
+    ` : '';
+    const label = t('settings.button');
+    const kbd = runtimeOs === 'macos' ? '⌘,' : 'Ctrl+,';
+    const foldLabel = state.shellRail ? t('shell.unfold') : t('shell.fold');
+    return `
+        <aside class="k-island k-nav" aria-label="${FRAME_PRODUCT_NAME}">
+            <div class="k-nav__brand" data-window-drag>${renderBrandHtml('k-nav__logo')}</div>
+            <div class="k-nav__ws k-facet-switcher k-frame-tabs" role="tablist" aria-label="${FRAME_PRODUCT_NAME}">${workspaces}</div>
+            <div class="k-nav__scroll">
+                ${modules}
+                ${isDarkroom ? renderShellCollectionsHtml() : ''}
+            </div>
+            ${renderNavFootHtml({
+                settingsLabel: label,
+                settingsTitle: `${label} — ${FRAME_PRODUCT_NAME} v${KAONA_DARKROOM_VERSION_INFO.version} (${kbd})`,
+                bugLabel: 'Signaler un bug',
+                foldLabel,
+                foldKbd: railShortcutLabel(runtimeOs),
+                rail: state.shellRail,
+            })}
+        </aside>
+    `;
+}
+
+/** Éléments interactifs sur lesquels un clic ne déplace pas la fenêtre. */
+const WINDOW_DRAG_IGNORE = 'button, input, select, textarea, a, label, [role="button"], [role="menuitem"], .k-winbtns, .k-facet-switcher, .module-picker, .topbar-actions, .k-menu-trigger, .k-seg';
+
+/** Boutons de fenêtre de la coque, avec l'icône de mise à jour quand une version plus récente existe. */
+function renderShellWindowControlsHtml() {
+    const updateAvailable = Boolean(state.updateStatus && !state.updateStatus.upToDate && state.updateStatus.latestVersion);
+    const updateLabel = updateAvailable ? t('update.available', { version: state.updateStatus.latestVersion }) : '';
+    const updateHtml = updateAvailable ? `
+        <button type="button" class="k-winbtn k-winbtn--update" id="win-update-btn" data-no-i18n="true" aria-label="${escapeHtml(updateLabel)}" title="${escapeHtml(updateLabel)}">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v6M3.4 5l2.6 2.6L8.6 5"/><path d="M2 9.6h8"/></svg>
+        </button>` : '';
+    return renderWindowControlsHtml({
+        os: detectRuntimeOs(state.platform),
+        isMax: Boolean(state.winMaximized),
+        updateHtml,
+        labels: { minimize: 'Réduire', maximize: 'Agrandir', restore: 'Restaurer', close: 'Fermer' },
+    });
+}
+
+/** Panneau de détails de Bibliothèque : la photo sélectionnée. */
+function renderShellPhotoDetailsHtml(activePhoto) {
+    if (!activePhoto) return renderPhotoDetailsHtml({ photo: null });
+    const folderParts = String(activePhoto.folder || '').split(/[\\/]/).filter(Boolean);
+    const folderName = folderParts[folderParts.length - 1] || '';
+    const captured = Number(activePhoto.capturedAt) > 0 ? new Date(Number(activePhoto.capturedAt)) : null;
+    let dateLabel = '';
+    if (captured && !Number.isNaN(captured.getTime())) {
+        try {
+            dateLabel = captured.toLocaleDateString(getCurrentLanguage(), { day: 'numeric', month: 'long' });
+        } catch { dateLabel = captured.toISOString().slice(0, 10); }
+    }
+    const num = (v) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', getCurrentLanguage() === 'en' ? '.' : ','));
+    return renderPhotoDetailsHtml({
+        photo: activePhoto,
+        subtitle: [folderName, dateLabel].filter(Boolean).join(' · '),
+        previewUrl: getPhotoUrl(activePhoto, true),
+        bars: shellHistogramBars(),
+        exif: {
+            camera: activePhoto.cameraModel || activePhoto.cameraMake || '',
+            focal: activePhoto.focalLength ? `${num(activePhoto.focalLength)} mm` : '',
+            aperture: activePhoto.aperture ? `f/${num(activePhoto.aperture)}` : '',
+            iso: activePhoto.iso ? String(activePhoto.iso) : '',
+        },
+    });
+}
+
+/** Barres de l'histogramme du panneau de détails, à partir du dernier rendu (moyenne des trois canaux). */
+function shellHistogramBars() {
+    const h = state.lastHistogram;
+    if (!h?.red || !h?.green || !h?.blue) return [];
+    const n = Math.min(h.red.length, h.green.length, h.blue.length);
+    const luma = new Float32Array(n);
+    for (let i = 0; i < n; i++) luma[i] = (h.red[i] + h.green[i] + h.blue[i]) / 3;
+    return histogramBars(luma, 48);
+}
+
+/** Met à jour les barres de l'histogramme du panneau de détails sans refaire tout le rendu. */
+function paintShellDetailsHistogram() {
+    const host = document.querySelector('.k-details__hist');
+    if (!host) return;
+    const bars = shellHistogramBars();
+    if (!bars.length) return;
+    const cells = host.children;
+    for (let i = 0; i < cells.length && i < bars.length; i++) {
+        cells[i].style.height = `${Math.max(2, Math.round(4 + bars[i] * 50))}px`;
+    }
+}
+
+/**
+ * En-tête de l'îlot de contenu : barre de menus, titre de la collection, puis à droite les
+ * commandes (Grille et Loupe, Assistants, Commandes, Exporter, compte). Il sert de poignée de fenêtre.
+ */
 function renderTopbarHtml() {
     const isLayers = state.module === 'layers';
     const isLibrary = state.module === 'library';
-    const isDevelop = state.module === 'develop';
-    const isPrint = state.module === 'print';
+    const isDarkroom = isDarkroomModule(state.module);
     const signedIn = state.kaonaClient?.isSignedIn();
     const user = state.kaonaClient?.me();
     // Avatar et nom du profil Kaona Suite (Kaona OS), s'ils sont connus pour ce compte.
@@ -2663,20 +2932,9 @@ function renderTopbarHtml() {
     const suiteName = suiteProfile?.displayName || '';
     const avatarUser = user ? { ...user, ...(suiteProfile?.dataUrl ? { avatarUrl: suiteProfile.dataUrl } : {}) } : user;
     const immichCount = state.photos.filter((p) => p.syncSource === 'immich_kaona' || (p.folder || '').includes('Immich')).length;
-    const isDesktopTauri = state.platform?.kind === 'tauri';
-    const osBadgeLabel = isDesktopTauri
-        ? (state.platform?.os === 'macos' ? 'macOS · GPU' : (state.platform?.os === 'linux' ? 'Linux · GPU' : 'Windows · GPU'))
-        : 'WebGL2 60fps';
     const otherDevicesCount = Math.max(0, (state.connectedDevices || []).filter((d) => d.id !== state.deviceId).length);
-    const isMax = Boolean(state.winMaximized);
     const studioProjectsCount = Math.max(1, state.studioProjects?.length || 1);
-    const hasCustomPsdLoaded = Boolean(state.studio?.filePath) || studioProjectsCount > 1;
     const runtimeOs = detectRuntimeOs(state.platform);
-    const isMacNativeTraffic = isDesktopTauri && runtimeOs === 'macos';
-    // Le logo vit dans l'en-tête de la sidebar gauche ; la barre ne le reprend que sans sidebar visible.
-    const brandInSidebar = sidebarShowsBrand();
-    const updateAvailable = Boolean(state.updateStatus && !state.updateStatus.upToDate && state.updateStatus.latestVersion);
-    const updateLabel = updateAvailable ? t('update.available', { version: state.updateStatus.latestVersion }) : '';
     const unifiedMenuHtml = renderUnifiedMenuBarHtml({
         openMenuId: state.openUnifiedMenuId,
         facet: isLayers ? 'kalk' : 'darkroom',
@@ -2692,68 +2950,58 @@ function renderTopbarHtml() {
         colorMode: state.studio?.colorMode || 'rgb',
         appVersion: KAONA_DARKROOM_VERSION_INFO.version,
     });
+    const title = shellCollectionTitle();
+    const filtered = isDarkroom ? getFilteredPhotos() : [];
+    const picks = filtered.filter((p) => Number(p.flag) === 1).length;
+    const titleHtml = isDarkroom ? `
+        <div class="k-stage-title" data-tauri-drag-region>
+            <h1${title.noI18n ? ' data-no-i18n="true"' : ''} data-tauri-drag-region>${escapeHtml(title.label)}</h1>
+            <p data-no-i18n="true" data-tauri-drag-region>${escapeHtml(t('shell.photoCount', { count: filtered.length, picks }))}</p>
+        </div>` : (isLayers ? `
+        <div class="k-stage-title k-studio-breadcrumb" data-tauri-drag-region>
+            <h1 data-no-i18n="true" data-tauri-drag-region>${escapeHtml(state.studio?.docName || 'Atelier.psd')}</h1>
+            ${studioProjectsCount > 1 ? `<p data-tauri-drag-region>${studioProjectsCount} documents ouverts</p>` : ''}
+        </div>` : '<div class="k-stage-title" data-tauri-drag-region></div>');
+    const viewSeg = isLibrary ? `
+        <div class="k-seg" role="radiogroup" aria-label="Affichage">
+            <span class="k-seg__th"></span>
+            <button type="button" role="radio" aria-checked="${state.librarySubView === 'grid'}" data-lib-view="grid" title="Mode Grille (G)">${iconSvg('grid', { size: 15 })}<span class="k-lab">Grille</span></button>
+            <button type="button" role="radio" aria-checked="${state.librarySubView === 'loupe'}" data-lib-view="loupe" title="Mode Loupe (E)">${iconSvg('image', { size: 15 })}<span class="k-lab">Loupe</span></button>
+        </div>` : '';
 
     return `
-        <div class="k-topbar-stack">
-        <header class="topbar ${isMacNativeTraffic ? 'is-macos-traffic' : ''}" data-tauri-drag-region>
-            <div class="topbar-brand" data-tauri-drag-region>
-                ${brandInSidebar ? '' : renderBrandHtml()}
-                <span class="brand-badge" data-tauri-drag-region><span id="frame-active-workspace-title" data-no-i18n="true">${escapeHtml(frameTabForModule(state.module) === 'layers' ? 'Edit' : (frameTabForModule(state.module) === 'motion' ? 'Animate' : (frameTabForModule(state.module) === 'sample' ? 'Steal The Look' : 'Develop')))}</span> · ${state.photos.length} photos · ${osBadgeLabel}</span>
-
-                <!-- Kaona Frame : 4 espaces Develop · Layers · Motion · Sample -->
-                ${renderFrameTabsHtml({
-                    activeModule: state.module,
-                    translate: (key) => t(key),
-                    layersTag: hasCustomPsdLoaded ? `PSD · ${studioProjectsCount}` : 'PSD',
-                })}
-            </div>
-
+        <div class="k-topbar-stack k-stage-head">
+        ${unifiedMenuHtml}
+        <header class="topbar k-stage-head__row" data-tauri-drag-region>
+            ${sidebarShowsBrand() ? '' : `<div class="k-stage-brand" data-tauri-drag-region>${renderBrandHtml()}</div>`}
+            ${titleHtml}
             <div class="topbar-right-cluster">
-                ${isFrameWorkspaceModule(state.module) ? '' : !isLayers ? `
-                    <nav class="module-picker" aria-label="Sous-modules Develop">
-                        <button class="module-btn ${isLibrary ? 'active' : ''}" data-action="switch-module" data-module="library">
-                            Bibliothèque <span class="shortcut-hint">G</span>
-                        </button>
-                        <button class="module-btn ${isDevelop ? 'active' : ''}" data-action="switch-module" data-module="develop">
-                            Développement <span class="shortcut-hint">D</span>
-                        </button>
-                        <button class="module-btn ${isPrint ? 'active' : ''}" data-action="switch-module" data-module="print" title="Studio d'Impression Fine-Art &amp; Planche-Contact (Ctrl+P)">
-                            Tirage <span class="shortcut-hint">P</span>
-                        </button>
-                    </nav>
-                ` : `
-                    <div class="k-studio-breadcrumb">
-                        ${studioProjectsCount > 1 ? `<span>${studioProjectsCount} documents ouverts</span>
-                        <span style="opacity:0.45;">·</span>` : ''}
-                        <span style="color:var(--accent);">${escapeHtml(state.studio?.docName || 'Atelier.psd')}</span>
-                    </div>
-                `}
-
+                ${viewSeg}
                 <div class="topbar-actions">
                     <div class="assistants-menu-wrap">
-                        <button class="kaona-id-btn k-topbar-ghost ${state.assistantsMenuOpen ? 'synced' : ''}" id="toggle-assistants-menu-btn" title="Assistants intelligents discrets : Look Sampler Photo/Vidéo, Panorama 2-Clics, Ciel Nocturne & Similitude Visuelle">
-                            ${iconSvg('sparkles', { size: 15 })}
+                        <button class="kaona-id-btn k-topbar-ghost ${state.assistantsMenuOpen ? 'synced' : ''}" id="toggle-assistants-menu-btn" aria-haspopup="menu" aria-expanded="${state.assistantsMenuOpen ? 'true' : 'false'}" title="Assistants intelligents discrets : Look Sampler Photo/Vidéo, Panorama 2-Clics, Ciel Nocturne & Similitude Visuelle">
+                            ${iconSvg('wrench', { size: 15 })}
                             <span>Assistants</span>
                             ${iconSvg('chevronDown', { size: 12, cls: 'k-icon-caret' })}
                         </button>
                         ${state.assistantsMenuOpen ? `
                             <div class="assistants-dropdown" id="assistants-dropdown-panel">
                                 <button type="button" class="assistants-item" data-assistant-action="look-sampler">
-                                    <span class="assistants-icon">🎯</span>
+                                    <span class="assistants-icon">${iconSvg('target', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Copier le style couleur (Photo / Vidéo)…</strong>
                                         <small>Steal The Look Oklab + export LUT .cube vers Animate</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="panorama">
-                                    <span class="assistants-icon">🌄</span>
+                                    <span class="assistants-icon">${iconSvg('mountain', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Assembler un panorama (2 clics)…</strong>
                                         <small>Alignement automatique & remplissage doux des bords</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="night-sky">
-                                    <span class="assistants-icon">🌌</span>
+                                    <span class="assistants-icon">${iconSvg('sparkles', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Ciel nocturne, étoiles & voile urbain…</strong>
                                         <small>Effacer la pollution lumineuse orange, Voie Lactée & filé d’étoiles</small>
@@ -2761,14 +3009,14 @@ function renderTopbarHtml() {
                                 </button>
                                 <div class="assistants-sep"></div>
                                 <button type="button" class="assistants-item" data-assistant-action="visual-similar">
-                                    <span class="assistants-icon">🔍</span>
+                                    <span class="assistants-icon">${iconSvg('search', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Trouver les photos similaires à la photo active</strong>
                                         <small>Empreinte perceptive DCT 64 bits + ambiance couleur Oklab</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="near-duplicates">
-                                    <span class="assistants-icon">🧬</span>
+                                    <span class="assistants-icon">${iconSvg('dna', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Chasser les quasi-doublons du catalogue</strong>
                                         <small>Détecte les clichés quasi identiques pour faire le tri</small>
@@ -2776,21 +3024,21 @@ function renderTopbarHtml() {
                                 </button>
                                 <div class="assistants-sep"></div>
                                 <button type="button" class="assistants-item" data-assistant-action="print-pdf">
-                                    <span class="assistants-icon">🖨</span>
+                                    <span class="assistants-icon">${iconSvg('printer', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Planche-Contact &amp; Package PDF Multi-Pages…</strong>
                                         <small>A4, Letter, L判, 2L判, はがき, filigrane diagonal &amp; plaque d’identité</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="slideshow">
-                                    <span class="assistants-icon">🎞</span>
+                                    <span class="assistants-icon">${iconSvg('film', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Diaporama Plein Écran (Vidéo WebM &amp; PDF)…</strong>
                                         <small>Fondu enchaîné 60 fps, lecture boucle/aléatoire &amp; export vidéo</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="geo-people-lrcat">
-                                    <span class="assistants-icon">🌍</span>
+                                    <span class="assistants-icon">${iconSvg('globe', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Personnes, Trace GPS .GPX &amp; Catalogue .lrcat…</strong>
                                         <small>Visages XMP, géocodage hors-ligne, import de catalogues .lrcat &amp; dossiers surveillés</small>
@@ -2805,28 +3053,28 @@ function renderTopbarHtml() {
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="batch-rename">
-                                    <span class="assistants-icon">🏷</span>
+                                    <span class="assistants-icon">${iconSvg('tag', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Renommer par lots sur le disque (F2 + sidecars .xmp)…</strong>
                                         <small>Gabarits Date, Séquence, Projet, Appareil &amp; aperçu instantané avant renommage</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="capture-time">
-                                    <span class="assistants-icon">🕒</span>
+                                    <span class="assistants-icon">${iconSvg('history', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Modifier l’heure de capture (Fuseau / Décalage boîtiers)…</strong>
                                         <small>Synchronise les horodatages EXIF de plusieurs boîtiers en 1 clic</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="match-exposures">
-                                    <span class="assistants-icon">⚖</span>
+                                    <span class="assistants-icon">${iconSvg('scale', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Égaliser les expositions totales (Match Total Exposures)</strong>
                                         <small>Compense ISO × Vitesse × Ouverture sur toute la sélection (Ctrl+Alt+Shift+M)</small>
                                     </span>
                                 </button>
                                 <button type="button" class="assistants-item" data-assistant-action="direct-print">
-                                    <span class="assistants-icon">🖨</span>
+                                    <span class="assistants-icon">${iconSvg('printer', { size: 15 })}</span>
                                     <span class="assistants-text">
                                         <strong>Imprimer directement vers l’imprimante système…</strong>
                                         <small>Dialogue système natif, formats papier, marges mm, repères &amp; aperçu (Ctrl+P)</small>
@@ -2835,7 +3083,7 @@ function renderTopbarHtml() {
                             </div>
                         ` : ''}
                     </div>
-                    <button class="kaona-id-btn k-topbar-ghost" id="open-cmd-palette-btn" title="Palette de commandes rapides Kaona Suite (Ctrl+K / ⌘K)">
+                    <button class="kaona-id-btn k-topbar-ghost k-topbar-icon" id="open-cmd-palette-btn" aria-label="Commandes" title="Palette de commandes rapides Kaona Suite (Ctrl+K / ⌘K)">
                         ${iconSvg('search', { size: 15 })}
                         <span>Commandes</span>
                         <kbd class="k-kbd" data-no-i18n="true">${runtimeOs === 'macos' ? '⌘K' : 'Ctrl K'}</kbd>
@@ -2863,64 +3111,8 @@ function renderTopbarHtml() {
                         ${state.avatarMenuOpen ? renderAvatarMenuHtml({ signedIn, user: avatarUser, suiteName }) : ''}
                     </div>
                 </div>
-
-                <!-- Contrôles de fenêtre natifs uniquement (standard Kaona Player & Capture) : Réduire / Agrandir / Fermer -->
-                <div class="k-winbtns">
-                    ${updateAvailable ? `
-                    <button
-                        type="button"
-                        class="k-winbtn k-winbtn--update"
-                        id="win-update-btn"
-                        data-no-i18n="true"
-                        aria-label="${escapeHtml(updateLabel)}"
-                        title="${escapeHtml(updateLabel)}"
-                    >
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                            <path d="M6 1.5v6M3.4 5l2.6 2.6L8.6 5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
-                            <path d="M2 9.6h8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
-                        </svg>
-                    </button>
-                    ` : ''}
-                    <button
-                        type="button"
-                        class="k-winbtn"
-                        id="win-minimize-btn"
-                        aria-label="Réduire"
-                        title="Réduire"
-                    >
-                        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg>
-                    </button>
-                    <button
-                        type="button"
-                        class="k-winbtn"
-                        id="win-maximize-btn"
-                        aria-label="${isMax ? 'Restaurer' : 'Agrandir'}"
-                        title="${isMax ? 'Restaurer' : 'Agrandir'}"
-                    >
-                        ${isMax ? `
-                            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                                <rect x="1.5" y="3" width="5.5" height="5.5" stroke="currentColor" stroke-width="1.1" />
-                                <path d="M3 3V1.5h5.5V7H7" stroke="currentColor" stroke-width="1.1" />
-                            </svg>
-                        ` : `
-                            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                                <rect x="1.5" y="1.5" width="7" height="7" stroke="currentColor" stroke-width="1.2" />
-                            </svg>
-                        `}
-                    </button>
-                    <button
-                        type="button"
-                        class="k-winbtn k-winbtn--close"
-                        id="win-close-btn"
-                        aria-label="Fermer"
-                        title="Fermer"
-                    >
-                        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg>
-                    </button>
-                </div>
             </div>
         </header>
-        ${unifiedMenuHtml}
         </div>
     `;
 }
@@ -2951,213 +3143,28 @@ function renderLibraryModuleHtml() {
 
     return `
         <div class="${areaClasses}">
-            <div class="edge-collapse-gutter" id="toggle-left-sidebar-gutter" title="Afficher/Masquer le panneau gauche (Tab)">
-                ${state.leftCollapsed ? '▸' : '◂'}
-            </div>
-
-            <aside class="sidebar-left">
-                ${renderSidebarBrandHtml()}
-                <div class="navigator-box">
-                    <div class="navigator-header">
-                        <span>NAVIGATION</span>
-                        <div class="zoom-pills">
-                            <span class="zoom-pill active">Ajuster</span>
-                            <span class="zoom-pill" style="font-family:var(--font-mono);">${activePhoto ? `${escapeHtml(activePhoto.width)}×${escapeHtml(activePhoto.height)}` : ''}</span>
-                        </div>
-                    </div>
-                    <div class="navigator-preview">
-                        ${activePhoto ? `<img data-live-thumb="${escapeHtml(activePhoto.id)}" src="${escapeHtml(getPhotoUrl(activePhoto, true))}" alt="${escapeHtml(activePhoto.fileName)}" />` : ''}
-                    </div>
-                </div>
-
-                <div class="sidebar-scroll">
-                    <div class="panel-section">
-                        <div class="panel-header">
-                            <span>CATALOGUE</span>
-                            <span class="panel-disclosure">▾</span>
-                        </div>
-                        <div class="panel-body" style="padding:5px 6px;">
-                            <div class="tree-item ${!state.activeFolder && !state.activeCollectionId && state.smartFilter === 'all' ? 'active' : ''}" data-smart-filter="all">
-                                <span class="tree-item-label">Toutes les photographies</span>
-                                <span class="tree-item-count">${state.photos.length}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'picks' ? 'active' : ''}" data-smart-filter="picks">
-                                <span class="tree-item-label">⚑ Photos retenues (Picks)</span>
-                                <span class="tree-item-count">${picksCount}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'five_stars' ? 'active' : ''}" data-smart-filter="five_stars">
-                                <span class="tree-item-label">★ Photographies 5 étoiles</span>
-                                <span class="tree-item-count">${fiveStarsCount}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'dng' ? 'active' : ''}" data-smart-filter="dng">
-                                <span class="tree-item-label">RAW / Apple ProRAW (.DNG)</span>
-                                <span class="tree-item-count">${dngCount}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'mobile_immich' ? 'active' : ''}" data-smart-filter="mobile_immich">
-                                <span class="tree-item-label">☁ Kaona Lens × Immich</span>
-                                <span class="tree-item-count">${immichCount}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'virtual_copies' ? 'active' : ''}" data-smart-filter="virtual_copies">
-                                <span class="tree-item-label">❐ Copies virtuelles</span>
-                                <span class="tree-item-count">${vCopyCount}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'psd_projects' ? 'active' : ''}" data-smart-filter="psd_projects" title="Projets multi-calques (.PSD) liés à l'Atelier Calques">
-                                <span class="tree-item-label">✦ Projets multi-calques (.PSD)</span>
-                                <span class="tree-item-count">${psdCatalogCount}</span>
-                            </div>
-                            <div class="tree-item ${state.smartFilter === 'rejected' ? 'active' : ''}" data-smart-filter="rejected" title="Photos marquées Rejetée (X) en attente de suppression">
-                                <span class="tree-item-label" style="${rejectedCount > 0 ? 'color:#ff8589;' : ''}">✕ Photos rejetées (X)</span>
-                                <span class="tree-item-count" style="${rejectedCount > 0 ? 'color:#ff8589;' : ''}">${rejectedCount}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    ${state.immichBridgeEnabled ? `
-                    <div class="panel-section">
-                        <div class="panel-header">
-                            <span title="PONT MOBILE (IMMICH × NEXTCLOUD)">PONT IMMICH</span>
-                            <button class="btn-subtle" id="lib-config-immich-btn" style="height:18px;padding:0 5px;font-size:9.5px;" title="Configurer Immich & Nextcloud">⚙ Config</button>
-                        </div>
-                        <div class="panel-body" style="padding:6px 8px;">
-                            <div style="font-size:10px;color:#a0a0a0;line-height:1.4;margin-bottom:6px;">
-                                Synchro hybride : DNG en Wi-Fi via <strong>Immich / Nextcloud</strong> + Tickets de recettes (~1,5 Ko) via <strong>Kaona ID</strong>.
-                            </div>
-                            <button class="btn-primary" id="lib-sync-immich-now-btn" style="width:100%;height:22px;font-size:10.5px;">
-                                ☁ Synchroniser Kaona Lens (${immichCount})
-                            </button>
-                        </div>
-                    </div>
-
-                    ` : ''}
-
-                    <div class="panel-section">
-                        <div class="panel-header">
-                            <span title="DOSSIERS (ARBORESCENCE DISQUE)">DOSSIERS</span>
-                            <div style="display:flex;gap:4px;">
-                                <button class="btn-subtle" id="lib-relink-missing-btn" style="height:18px;padding:0 5px;font-size:9px;" title="Vérifier les fichiers déplacés et relocaliser automatiquement un dossier manquant">🔗 Relier</button>
-                                <button class="btn-subtle" id="lib-import-folder-btn" style="height:18px;padding:0 5px;font-size:9.5px;" title="Ajouter un dossier">+ Dossier</button>
-                            </div>
-                        </div>
-                        <div class="panel-body" style="padding:5px 6px;">
-                            ${state.detectedSystemFolders.length > 0 ? `
-                                <div style="padding:3px 6px 5px;margin-bottom:4px;border-bottom:1px solid #242424;">
-                                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#8f8f8f;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">
-                                        <span>Accès Disque Natif</span>
-                                        <span style="color:#46a758;">● Watcher Rust</span>
-                                    </div>
-                                    ${state.detectedSystemFolders.map((df) => `
-                                        <div class="tree-item" data-mount-system-folder="${escapeHtml(df.path)}" title="Cliquer pour scanner : ${escapeHtml(df.path)}">
-                                            <span class="tree-item-label">${iconSvg('zap', { size: 12 })} ${escapeHtml(df.label)}</span>
-                                            <span class="tree-item-count" style="color:${df.exists ? '#65db7f' : '#777'};">${df.exists ? 'Prêt' : 'Créer'}</span>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            ` : ''}
-                            ${(() => {
-                                const treeRoots = buildDiskFolderTree(state.photos);
-                                const renderTreeNodes = (nodes, depth = 0) => (nodes || []).map((nd) => {
-                                    const isAct = state.activeFolder === nd.path;
-                                    const padLeft = 6 + Math.min(4, depth) * 11;
-                                    const childrenHtml = Array.isArray(nd.children) && nd.children.length
-                                        ? renderTreeNodes(nd.children, depth + 1)
-                                        : '';
-                                    return `
-                                        <div class="tree-item folder-tree-item ${isAct ? 'active' : ''}" data-folder-path="${escapeHtml(nd.path)}" style="padding-left:${padLeft}px;" title="${escapeHtml(nd.path)}">
-                                            <span class="tree-item-label">${nd.children?.length ? '▾' : '▸'} 📁 ${escapeHtml(nd.name)}</span>
-                                            <span class="tree-item-count">${nd.totalCount ?? nd.directCount ?? 0}</span>
-                                        </div>
-                                        ${childrenHtml}
-                                    `;
-                                }).join('');
-                                return treeRoots.length > 0
-                                    ? renderTreeNodes(treeRoots, 0)
-                                    : state.folders.map((f) => {
-                                        const isAct = state.activeFolder === f.path;
-                                        return `
-                                            <div class="tree-item ${isAct ? 'active' : ''}" data-folder-path="${escapeHtml(f.path)}" title="${escapeHtml(f.path)}">
-                                                <span class="tree-item-label">▸ 📁 ${escapeHtml(f.name)}</span>
-                                                <span class="tree-item-count">${f.photoCount}</span>
-                                            </div>
-                                        `;
-                                    }).join('');
-                            })()}
-                        </div>
-                    </div>
-
-                    <div class="panel-section">
-                        <div class="panel-header">
-                            <span>COLLECTIONS & SMART</span>
-                            <div style="display:flex;gap:3px;">
-                                <button class="btn-subtle accent-btn" id="lib-smart-album-builder-btn" style="height:18px;padding:0 5px;font-size:9px;" title="Constructeur d'Albums Intelligents sur mesure (+ Smart Album)">+ Smart</button>
-                                <button class="btn-subtle" id="lib-keywords-painter-btn" style="height:18px;padding:0 5px;font-size:9px;" title="Mots-clés hiérarchiques (lr:hierarchicalSubject) & Peintre de grille">🏷 Mots-clés</button>
-                                <button class="btn-subtle" id="lib-new-collection-btn" style="height:18px;padding:0 6px;font-size:10px;" title="Nouvelle collection">+</button>
-                            </div>
-                        </div>
-                        <div class="panel-body" style="padding:5px 6px;">
-                            <div style="font-size:9px;color:#8e8e8e;text-transform:uppercase;letter-spacing:0.05em;padding:2px 6px 4px;">Collections Dynamiques</div>
-                            ${DEFAULT_SMART_COLLECTIONS.map((sc) => {
-                                const cnt = state.photos.filter((p) => matchesSmartCollection(p, getPhotoDevelopSettings(p), sc.id)).length;
-                                return `
-                                    <div class="tree-item ${state.smartFilter === sc.id ? 'active' : ''}" data-smart-filter="${escapeHtml(sc.id)}" title="${escapeHtml(sc.description)}">
-                                        <span class="tree-item-label">${sc.icon} ${escapeHtml(sc.name)}</span>
-                                        <span class="tree-item-count">${cnt}</span>
-                                    </div>
-                                `;
-                            }).join('')}
-                            ${(state.customSmartAlbums || []).map((alb) => {
-                                const cnt = state.photos.filter((p) => evaluateSmartAlbumRules(p, alb)).length;
-                                return `
-                                    <div class="tree-item ${state.smartFilter === alb.id ? 'active' : ''}" data-smart-filter="${escapeHtml(alb.id)}" title="Smart Album personnalisé (${alb.rules?.length || 0} règle(s))">
-                                        <span class="tree-item-label">${iconSvg('zap', { size: 12 })} ${escapeHtml(alb.name)}</span>
-                                        <span class="tree-item-count">${cnt}</span>
-                                    </div>
-                                `;
-                            }).join('')}
-                            <div style="font-size:9px;color:#8e8e8e;text-transform:uppercase;letter-spacing:0.05em;padding:6px 6px 4px;border-top:1px solid #242424;margin-top:4px;">Collections Manuelles (Cible B)</div>
-                            ${state.collections.length === 0 ? `
-                                <div style="padding:5px 7px;color:var(--text-muted);font-size:10.5px;">Créez une collection (+) pour regrouper vos séries (touche B = ajouter à la collection cible).</div>
-                            ` : state.collections.map((c) => {
-                                const isTarget = state.targetCollectionId === c.id || (!state.targetCollectionId && state.collections[0]?.id === c.id);
-                                return `
-                                <div class="tree-item ${state.activeCollectionId === c.id ? 'active' : ''}" data-collection-id="${escapeHtml(c.id)}" title="Clic : filtrer · Clic sur 🎯 : définir comme Collection Cible (touche B)">
-                                    <span class="tree-item-label">❖ ${escapeHtml(c.name)}</span>
-                                    <span style="display:inline-flex;align-items:center;gap:4px;">
-                                        <button type="button" class="btn-subtle ${isTarget ? 'active' : ''}" data-set-target-col="${escapeHtml(c.id)}" style="height:15px;padding:0 4px;font-size:8.5px;" title="Définir comme Collection Cible (touche B)">🎯</button>
-                                        <span class="tree-item-count">${(c.photoIds || []).length}</span>
-                                    </span>
-                                </div>
-                            `;
-                            }).join('')}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="sidebar-bottom-dock">
-                    <button class="btn-primary" id="lib-import-review-btn" title="Fenêtre de Revue avant Importation & Cartes SD DCIM (Ctrl+Shift+I)">📥 Importer (SD)…</button>
-                    <button class="btn-subtle" id="lib-import-files-btn" style="height:26px;padding:0 8px;font-size:10.5px;" title="Ajout direct rapide de fichiers">+</button>
-                    <button class="btn-primary" id="lib-bottom-export-btn">Exporter…</button>
-                </div>
-                ${renderSidebarSettingsFooterHtml()}
-            </aside>
-
             <main class="center-viewport ${matteClass}">
                 <div class="lrc-filter-header-bar">
                     <div class="lrc-filter-tabs">
                         <span class="lrc-filter-title">FILTRE DE BIBLIOTHÈQUE :</span>
-                        <button class="lrc-filter-tab ${state.libFilterTab === 'text' ? 'active' : ''}" data-lib-filter-tab="text">Texte</button>
-                        <button class="lrc-filter-tab ${state.libFilterTab === 'attribute' ? 'active' : ''}" data-lib-filter-tab="attribute">Attribut</button>
-                        <button class="lrc-filter-tab ${state.libFilterTab === 'metadata' ? 'active' : ''}" data-lib-filter-tab="metadata">Métadonnées</button>
-                        <button class="lrc-filter-tab ${state.libFilterTab === 'none' ? 'active' : ''}" data-lib-filter-tab="none">Sans filtre</button>
+                        <div class="k-seg k-seg--sm" role="radiogroup" aria-label="Filtre de bibliothèque">
+                            <span class="k-seg__th"></span>
+                            <button type="button" role="radio" aria-checked="${state.libFilterTab === 'text'}" data-lib-filter-tab="text"><span class="k-lab">Texte</span></button>
+                            <button type="button" role="radio" aria-checked="${state.libFilterTab === 'attribute'}" data-lib-filter-tab="attribute"><span class="k-lab">Attribut</span></button>
+                            <button type="button" role="radio" aria-checked="${state.libFilterTab === 'metadata'}" data-lib-filter-tab="metadata"><span class="k-lab">Métadonnées</span></button>
+                            <button type="button" role="radio" aria-checked="${state.libFilterTab === 'none'}" data-lib-filter-tab="none"><span class="k-lab">Sans filtre</span></button>
+                        </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <button class="btn-subtle accent-btn" id="lib-open-psd-dialog-btn" style="height:20px;padding:0 7px;font-size:9.5px;" title="Ouvrir un ou plusieurs fichiers .PSD en onglets multi-calques">📂 Ouvrir .PSD…</button>
                         <button class="btn-subtle accent-btn" id="lib-auto-burst-btn" style="height:20px;padding:0 7px;font-size:9.5px;" title="Regrouper par Rafales temporelles & élire le meilleur cliché (Netteté Focus + Yeux ouverts)">📚 Rafales & Best Shot</button>
                         <button class="btn-subtle" id="lib-batch-rename-btn" style="height:20px;padding:0 7px;font-size:9.5px;" title="Renommer par lots sur le disque + sidecars .xmp (F2)">🏷 Renommer (F2)</button>
                         <button class="btn-subtle" id="lib-match-exp-btn" style="height:20px;padding:0 7px;font-size:9.5px;" title="Égaliser les expositions totales sur la sélection (ISO / Vitesse / Ouverture)">⚖ Égaliser Exp.</button>
-                        <div class="grid-mode-pills" title="Disposition de la grille">
-                            <button type="button" class="btn-subtle ${(state.gridLayoutMode || 'expanded') === 'expanded' ? 'active' : ''}" data-grid-layout="expanded" style="height:20px;padding:0 6px;font-size:9.5px;">▦ Étendue</button>
-                            <button type="button" class="btn-subtle ${state.gridLayoutMode === 'square' ? 'active' : ''}" data-grid-layout="square" style="height:20px;padding:0 6px;font-size:9.5px;">◼ Carrée</button>
-                            <button type="button" class="btn-subtle ${state.gridLayoutMode === 'justified' ? 'active' : ''}" data-grid-layout="justified" style="height:20px;padding:0 6px;font-size:9.5px;">▤ Justifiée</button>
+                        <div class="grid-mode-pills k-seg k-seg--sm" role="radiogroup" aria-label="Disposition de la grille" title="Disposition de la grille">
+                            <span class="k-seg__th"></span>
+                            <button type="button" role="radio" aria-checked="${(state.gridLayoutMode || 'expanded') === 'expanded'}" data-grid-layout="expanded"><span class="k-lab">▦ Étendue</span></button>
+                            <button type="button" role="radio" aria-checked="${state.gridLayoutMode === 'square'}" data-grid-layout="square"><span class="k-lab">◼ Carrée</span></button>
+                            <button type="button" role="radio" aria-checked="${state.gridLayoutMode === 'justified'}" data-grid-layout="justified"><span class="k-lab">▤ Justifiée</span></button>
                         </div>
                         <span class="filter-label">Tri :</span>
                         <select class="form-select" id="lib-sort-select" style="width:142px;height:20px;font-size:10px;padding:0 5px;">
@@ -3336,24 +3343,8 @@ function renderLibraryModuleHtml() {
                 ${renderLrcBottomToolbarHtml(state, activePhoto, COLOR_LABELS)}
             </main>
 
-            <aside class="sidebar-right">
-                <div class="panel-header" style="cursor:default;">
-                    <span>HISTOGRAMME</span>
-                    <span class="panel-disclosure">▾</span>
-                </div>
-                <div class="histogram-box">
-                    <div class="histogram-stage-wrap">
-                        <button class="hist-clip-btn shadows ${state.showClipping ? 'active' : ''}" id="hist-clip-shadows-btn" title="Afficher l'écrêtage des tons sombres (J)">◤</button>
-                        <button class="hist-clip-btn highlights ${state.showClipping ? 'active' : ''}" id="hist-clip-highlights-btn" title="Afficher l'écrêtage des tons clairs (J)">◥</button>
-                        <canvas id="histogram-canvas" class="histogram-canvas"></canvas>
-                    </div>
-                    <div class="histogram-exif-strip">
-                        <span>${activePhoto ? `ISO ${escapeHtml(activePhoto.iso || '—')}` : '—'}</span>
-                        <span>${activePhoto ? `${escapeHtml(activePhoto.focalLength || '—')} mm` : '—'}</span>
-                        <span>${activePhoto ? `f / ${escapeHtml(activePhoto.aperture || '—')}` : '—'}</span>
-                        <span>${activePhoto ? escapeHtml(formatShutter(activePhoto.shutterSpeed)) : '—'}</span>
-                    </div>
-                </div>
+            <aside class="sidebar-right k-details-host">
+                ${renderShellPhotoDetailsHtml(activePhoto)}
 
                 <div class="sidebar-scroll">
                     <div class="panel-section">
@@ -3576,15 +3567,15 @@ function renderDevelopModuleHtml() {
             </div>
 
             <aside class="sidebar-left">
-                ${renderSidebarBrandHtml()}
                 <div class="navigator-box">
                     <div class="navigator-header">
                         <span>NAVIGATION</span>
-                        <div class="zoom-pills">
-                            <button class="zoom-pill ${state.zoomMode === 'fit' ? 'active' : ''}" data-zoom="fit">Ajuster</button>
-                            <button class="zoom-pill ${state.zoomMode === 'fill' ? 'active' : ''}" data-zoom="fill">Remplir</button>
-                            <button class="zoom-pill ${state.zoomMode === '100' ? 'active' : ''}" data-zoom="100">1:1</button>
-                            <button class="zoom-pill ${state.zoomMode === '200' ? 'active' : ''}" data-zoom="200">2:1</button>
+                        <div class="zoom-pills k-seg k-seg--sm" role="radiogroup" aria-label="Zoom">
+                            <span class="k-seg__th"></span>
+                            <button type="button" role="radio" aria-checked="${state.zoomMode === 'fit'}" data-zoom="fit"><span class="k-lab">Ajuster</span></button>
+                            <button type="button" role="radio" aria-checked="${state.zoomMode === 'fill'}" data-zoom="fill"><span class="k-lab">Remplir</span></button>
+                            <button type="button" role="radio" aria-checked="${state.zoomMode === '100'}" data-zoom="100"><span class="k-lab">1:1</span></button>
+                            <button type="button" role="radio" aria-checked="${state.zoomMode === '200'}" data-zoom="200"><span class="k-lab">2:1</span></button>
                         </div>
                     </div>
                     <div class="navigator-preview">
@@ -3727,7 +3718,6 @@ function renderDevelopModuleHtml() {
                     <button class="btn-subtle" id="dev-selective-copy-btn" title="Choisir les groupes de réglages à copier (Ctrl+Alt+C)">Sélectif…</button>
                     <button class="btn-subtle" id="dev-paste-btn" title="Coller les réglages copiés (Ctrl+Shift+V)">Coller</button>
                 </div>
-                ${renderSidebarSettingsFooterHtml()}
             </aside>
 
             <main class="center-viewport ${matteClass}">
@@ -4072,9 +4062,9 @@ function renderDevelopModuleHtml() {
                         </div>
                         ${state.openPanels.basic ? `
                             <div class="panel-body">
-                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
+                                <div class="k-wrap-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
                                     <span style="font-size:10.5px;color:#9e9e9e;">Traitement :</span>
-                                    <div style="display:flex;gap:4px;">
+                                    <div class="k-wrap-row" style="display:flex;gap:4px;">
                                         <button class="btn-subtle ${!isBW ? 'active' : ''}" id="treatment-color-btn" style="height:20px;font-size:10px;">Couleur</button>
                                         <button class="btn-subtle ${isBW ? 'active' : ''}" id="treatment-bw-btn" style="height:20px;font-size:10px;">Noir et blanc</button>
                                     </div>
@@ -4696,7 +4686,7 @@ function renderFilmstripHtml() {
                     <span style="color:#787878;">(${selCount} sélectionnée${selCount > 1 ? 's' : ''})</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;">
-                    <span style="color:#757575;font-size:10px;">
+                    <span class="k-filmstrip-hints" style="color:#757575;font-size:10px;">
                         <code>G</code> Grille · <code>E</code> Loupe · <code>C</code> Comparer · <code>N</code> Ensemble · <code>D</code> Développer · <code>W</code> Pipette · <code>Y</code> Avant/Après · <code>R</code>/<code>O</code> Recadrer · <code>Ctrl+'</code> Copie virtuelle
                     </span>
                     ${selCount > 1 ? `<button class="btn-subtle" id="filmstrip-sync-btn" style="height:18px;padding:0 7px;font-size:10px;">Synchroniser (${selCount})</button>` : ''}
@@ -6216,7 +6206,7 @@ function buildPaletteCommands() {
         { id: 'bug-report', icon: '🐞', title: 'Signaler un bug / Report a Bug', subtitle: 'Envoyer un rapport sécurisé à l’équipe Kaona Suite', run: () => handleOpenBugReportModal() },
         { id: 'app-settings', icon: '⚙', title: 'Paramètres & Langue de l’interface (15 langues)', subtitle: 'Détection automatique OS ou changement instantané de langue (Anglais par défaut, Français, etc.)', shortcut: 'Ctrl+,', run: () => handleOpenSettingsModal() },
         { id: 'psd-open', icon: '📂', title: 'Ouvrir un document multi-calques (.PSD)', subtitle: 'Ouvre un ou plusieurs projets .PSD en onglets dans la même instance Kaona Frame', run: () => handleOpenPsdInStudio() },
-        { id: 'kaona-sync', icon: '🔑', title: 'Compte Kaona ID & Appareils Connectés (Handoff)', subtitle: 'Synchroniser les presets & appareils via kaona-api.lucasmoreau.fr', run: () => handleOpenKaonaIdModal() },
+        { id: 'kaona-sync', icon: '🔑', title: 'Compte Kaona ID & Appareils Connectés (Handoff)', subtitle: 'Synchroniser les presets & appareils via le serveur Kaona ID', run: () => handleOpenKaonaIdModal() },
         ...(state.immichBridgeEnabled ? [{ id: 'immich', icon: '☁', title: 'Pont Mobile Immich × Nextcloud × Kaona Lens', subtitle: 'Importer les DNG iPhone avec économie 99 % de data', run: () => handleOpenImmichBridgeModal() }] : []),
         { id: 'theme-aura', icon: '◐', title: 'Thème Kaona Suite : Graphite Marianne', subtitle: 'Gris neutres & bleu Marianne (thème par défaut)', run: () => setUiTheme('aura') },
         { id: 'theme-gold', icon: '✦', title: 'Thème Kaona Suite : Or Kaona', subtitle: 'Gris neutres & accent doré (ancien thème par défaut)', run: () => setUiTheme('gold') },
@@ -6245,6 +6235,29 @@ function buildPaletteCommands() {
     return commands;
 }
 
+/** Réglages › Raccourcis : tous les raccourcis, avec réinitialisation par ligne. */
+function openShortcutsSettings() {
+    const os = state.platform?.os || 'windows';
+    const rows = () => {
+        const fromPalette = buildPaletteCommands().map((c) => {
+            const custom = commandShortcut(c.id, null);
+            const combo = custom == null ? '' : custom;
+            const def = c.shortcut || '';
+            if (!combo && !def) return null;
+            return { id: c.id, title: c.title, keys: combo ? comboKeysFor(combo) : [def], custom: custom != null };
+        }).filter(Boolean);
+        const fromUi = elementShortcuts().map((r) => ({ id: r.id, title: r.label, keys: comboKeysFor(r.combo), custom: true }));
+        return [...fromUi, ...fromPalette];
+    };
+    const comboKeysFor = (combo) => formatCombo(combo, os).split(os === 'macos' ? '' : '+');
+    openKeyboardShortcutsModal({
+        rows,
+        onReset: (id) => setCommandShortcut(id, ''),
+        onResetAll: () => { for (const r of rows()) if (r.custom) setCommandShortcut(r.id, ''); },
+        onAfterClose: () => {},
+    });
+}
+
 function handleOpenCommandPalette() {
     const os = state.platform?.os || 'windows';
     // Raccourci affiché : celui choisi par l'utilisateur, sinon celui d'origine.
@@ -6258,7 +6271,7 @@ function handleOpenCommandPalette() {
         onReopen: handleOpenCommandPalette,
         onAssignShortcut: async (cmd) => {
             const fr = getCurrentLanguage() === 'fr';
-            const picked = await captureShortcut({ title: cmd.title, current: commandShortcut(cmd.id, ''), os });
+            const picked = await captureShortcut({ title: cmd.title, current: commandShortcut(cmd.id, ''), os, withScope: true });
             if (picked == null) return false;
             const lost = setCommandShortcut(cmd.id, picked);
             if (lost) {
@@ -6270,11 +6283,51 @@ function handleOpenCommandPalette() {
     });
 }
 
+/** Élément de l'interface qui peut recevoir un raccourci : onglet, entrée de la barre, bouton d'action. */
+function shortcutTargetFromElement(el) {
+    const node = el?.closest?.('button[data-frame-tab], button[data-module], button[data-lib-view], button[id]');
+    if (!node || node.closest('.k-winbtns, .modal-backdrop, #kaona-context-menu-layer, .k-overlay')) return null;
+    let key = '';
+    if (node.dataset.frameTab) key = `tab:${node.dataset.frameTab}`;
+    else if (node.dataset.module) key = `module:${node.dataset.module}`;
+    else if (node.dataset.libView) key = `libview:${node.dataset.libView}`;
+    else if (node.id) key = `id:${node.id}`;
+    if (!key) return null;
+    const label = (node.getAttribute('aria-label') || node.dataset.shellTip || node.getAttribute('title') || node.textContent || '').replace(/\s+/g, ' ').trim();
+    return { id: `ui:${key}`, key, label: label || key };
+}
+
+/** Retrouve l'élément d'un raccourci `ui:…` dans la page courante. */
+function elementForShortcutKey(key) {
+    const [kind, ...rest] = String(key).split(':');
+    const value = rest.join(':');
+    const selectors = { tab: `[data-frame-tab="${value}"]`, module: `[data-module="${value}"]`, libview: `[data-lib-view="${value}"]`, id: `[id="${value}"]` };
+    const sel = selectors[kind];
+    return sel ? document.querySelector(`button${sel}`) : null;
+}
+
+async function assignElementShortcut(target) {
+    const fr = getCurrentLanguage() === 'fr';
+    const os = state.platform?.os || 'windows';
+    const picked = await captureShortcut({ title: target.label, current: commandShortcut(target.id, ''), os, withScope: true });
+    if (picked == null) return;
+    const lost = setCommandShortcut(target.id, picked, target.label);
+    if (lost) showToast(fr ? 'Ce raccourci était déjà attribué : il a été retiré à l’ancien élément.' : 'That shortcut was already assigned: it was removed from the previous item.');
+}
+
 /** Raccourci personnalisé d'une commande de la palette : lance la commande. */
 function runCustomCommandShortcut(e) {
     const combo = comboFromEvent(e);
     const id = commandForCombo(combo);
     if (!id) return false;
+    if (id.startsWith('ui:')) {
+        const el = elementForShortcutKey(id.slice(3));
+        if (!el) return false;
+        e.preventDefault();
+        e.stopPropagation();
+        el.click();
+        return true;
+    }
     const cmd = buildPaletteCommands().find((c) => c.id === id);
     if (!cmd) return false;
     e.preventDefault();
@@ -6555,6 +6608,96 @@ function switchFrameTab(tab) {
     animateFrameTabArrival(tabLabel);
 }
 
+/** Attributs de la coque : disposition, rail, module et panneaux visibles (lus par app-shell.css). */
+function shellAttrs(kind) {
+    const hasLeft = kind === 'darkroom' && state.module !== 'library' && !state.leftCollapsed;
+    const hasRight = kind === 'darkroom' && !state.rightCollapsed;
+    return [
+        `data-shell="${kind}"`,
+        `data-module="${escapeHtml(state.module)}"`,
+        `data-rail="${state.shellRail ? '1' : '0'}"`,
+        `data-left="${hasLeft ? '1' : '0'}"`,
+        `data-right="${hasRight ? '1' : '0'}"`,
+        `data-os="${detectRuntimeOs(state.platform) === 'macos' ? 'mac' : 'win'}"`,
+    ].join(' ');
+}
+
+/** Fin de rendu commune : menus et infobulles dans le calque à la racine, histogramme des détails. */
+function finishShellRender(root) {
+    mountShellOverlay(root);
+    paintShellDetailsHistogram();
+    applyNavSections(root, state.navCollapsed);
+    renderShortcutKeys(document, { lang: getCurrentLanguage() });
+    mountShellSplits(root, { commit: commitShellWidth });
+    syncRoundWindow();
+}
+
+/** Enregistre la largeur d'une barre latérale (null : retour à la largeur d'origine). */
+async function commitShellWidth(kind, value) {
+    const next = { ...state.shellWidths };
+    if (value === null) delete next[kind]; else next[kind] = value;
+    state.shellWidths = normalizeSplits(next);
+    applySplitWidths(state.shellWidths);
+    if (state.module === 'develop' || state.module === 'library') requestGpuRender();
+    try { await state.db?.settings?.set(SHELL_SPLITS_SETTING, state.shellWidths); } catch { /* sans stockage */ }
+}
+
+/** Replie ou déplie une rubrique de la barre latérale. */
+async function toggleNavSection(key) {
+    const next = { ...state.navCollapsed };
+    if (next[key]) delete next[key]; else next[key] = true;
+    state.navCollapsed = next;
+    applyNavSections(document.getElementById('app') || document, state.navCollapsed);
+    try { await state.db?.settings?.set(NAV_SECTIONS_SETTING, state.navCollapsed); } catch { /* sans stockage */ }
+}
+
+/** Fenêtre arrondie (Windows) : attribut sur <html> et poignées de redimensionnement. */
+function syncRoundWindow() {
+    const round = !new URLSearchParams(location.search).has('secondDisplay') && isRoundWindow({
+        host: state.platform?.kind,
+        os: detectRuntimeOs(state.platform),
+        maximized: state.winMaximized,
+        fullscreen: window.innerWidth >= screen.width && window.innerHeight >= screen.height,
+    });
+    const html = document.documentElement;
+    if (round) html.dataset.round = '1';
+    else delete html.dataset.round;
+    let layer = document.getElementById('k-resize');
+    if (!round) { layer?.remove(); return; }
+    if (layer) return;
+    layer = document.createElement('div');
+    layer.id = 'k-resize';
+    layer.className = 'k-resize';
+    layer.innerHTML = renderResizeHandlesHtml();
+    layer.addEventListener('pointerdown', (e) => {
+        const edge = e.target?.dataset?.resizeEdge;
+        if (!edge || e.button !== 0) return;
+        e.preventDefault();
+        state.platform?.startWindowResize?.(edge);
+    });
+    document.body.appendChild(layer);
+}
+
+/** Replie ou déplie la barre latérale (Ctrl B) et mémorise l'état. */
+async function toggleShellRail() {
+    state.shellRail = !state.shellRail;
+    renderApp();
+    if (state.module === 'develop' || state.module === 'library') requestGpuRender();
+    try { await state.db?.settings?.set(SHELL_RAIL_SETTING, state.shellRail); } catch { /* sans stockage */ }
+}
+
+/** Applique l'apparence (sombre ou clair adouci) et la mémorise. */
+async function setAccent(next) {
+    state.accent = applyAccent(next);
+    try { await state.db?.settings?.set(ACCENT_SETTING, state.accent); } catch { /* sans stockage */ }
+}
+
+async function setShellAppearance(next) {
+    state.appearance = normalizeAppearance(next);
+    document.documentElement.dataset.appearance = state.appearance;
+    try { await state.db?.settings?.set(SHELL_APPEARANCE_SETTING, state.appearance); } catch { /* sans stockage */ }
+}
+
 function renderApp() {
     const root = document.getElementById('app') || document.getElementById('darkroom-app');
     if (!root) return;
@@ -6575,19 +6718,22 @@ function renderApp() {
     disposeFrameWorkspace();
     if (isFrameWorkspaceModule(state.module)) {
         root.innerHTML = `
-            <div class="darkroom-shell frame-workspace-mode ${lightsClass}">
+            <div class="darkroom-shell frame-workspace-mode k-shell ${lightsClass}" ${shellAttrs('workspace')}>
                 ${renderLivingCoverHtml()}
+                ${renderShellNavHtml()}
+                <div class="k-island k-stage-bg" aria-hidden="true"></div>
                 ${renderTopbarHtml()}
                 <div class="frame-workspace-layout">
                     <main class="frame-workspace" id="frame-workspace-root" data-frame-workspace="${state.module}">
                         <p class="frame-ws__loading">${escapeHtml(t('frame.loading'))}</p>
                     </main>
-                    <aside class="frame-workspace-footer">${renderSidebarSettingsFooterHtml()}</aside>
                 </div>
+                ${renderShellWindowControlsHtml()}
             </div>
         `;
         bindDomEvents();
         localizeDomTree(root, getCurrentLanguage());
+        finishShellRender(root);
         mountFrameWorkspace(state.module);
         return;
     }
@@ -6595,14 +6741,17 @@ function renderApp() {
     if (state.module === 'layers') {
         ensureStudioProjectsInitialized();
         root.innerHTML = `
-            <div class="darkroom-shell layers-mode ${lightsClass}">
+            <div class="darkroom-shell layers-mode k-shell ${lightsClass}" ${shellAttrs('workspace')}>
                 ${renderLivingCoverHtml()}
+                ${renderShellNavHtml()}
+                <div class="k-island k-stage-bg" aria-hidden="true"></div>
                 ${renderTopbarHtml()}
                 ${renderLayerStudioHtml(state.studio, {
                     projects: state.studioProjects,
                     activeProjectId: state.activeStudioProjectId,
                     recentPsdPaths: state.recentPsdPaths,
                 })}
+                ${renderShellWindowControlsHtml()}
             </div>
         `;
         bindDomEvents();
@@ -6641,6 +6790,7 @@ function renderApp() {
         });
         scheduleStudioCrashAutosave();
         localizeDomTree(root, getCurrentLanguage());
+        finishShellRender(root);
         return;
     }
 
@@ -6656,11 +6806,14 @@ function renderApp() {
     // Kit 1.2.0 pill : l'onglet actif avant le rendu, d'où la pastille repart (s3·a3).
     captureTabPills();
     root.innerHTML = `
-        <div class="darkroom-shell ${lightsClass}">
+        <div class="darkroom-shell k-shell ${lightsClass}" ${shellAttrs('darkroom')}>
             ${renderLivingCoverHtml()}
+            ${renderShellNavHtml()}
+            <div class="k-island k-stage-bg" aria-hidden="true"></div>
             ${renderTopbarHtml()}
             ${moduleBodyHtml}
             ${renderFilmstripHtml()}
+            ${renderShellWindowControlsHtml()}
         </div>
     `;
 
@@ -6671,6 +6824,7 @@ function renderApp() {
 
     bindDomEvents();
     localizeDomTree(root, getCurrentLanguage());
+    finishShellRender(root);
     syncTabPills();
     broadcastActivePhotoToSecondDisplay();
     if (state.module === 'print') {
@@ -7460,7 +7614,7 @@ async function handleRequestAppWindowClose() {
 async function executeUnifiedMenuCommand(cmdId) {
     state.openUnifiedMenuId = null;
     // Referme le menu tout de suite : sinon il reste affiché derrière la modale ouverte par la commande.
-    document.querySelectorAll('.k-unified-menubar .k-menu-dropdown').forEach((el) => el.remove());
+    document.querySelectorAll('.k-unified-menubar .k-menu-dropdown, .k-overlay .k-menu-dropdown').forEach((el) => el.remove());
     document.querySelectorAll('.k-menu-root.is-open, .k-menu-trigger.is-open').forEach((el) => el.classList.remove('is-open'));
     switch (cmdId) {
         case 'new-document':
@@ -7566,7 +7720,7 @@ async function executeUnifiedMenuCommand(cmdId) {
             await handleImportAdobePacksInStudio(state.studio);
             break;
         case 'shortcuts-help':
-            openKeyboardShortcutsModal();
+            openShortcutsSettings();
             break;
         case 'image-size':
             await handleOpenImageCanvasSizeModal('image-size');
@@ -9042,7 +9196,7 @@ function handleOpenImmichBridgeModal() {
     openImmichBridgeModal({
         config: state.immichConfig,
         onSaveConfig: async (nextCfg) => {
-            // Un autre serveur ne reçoit jamais la clé de l'ancien. Origine
+            // un autre serveur ne reçoit jamais la clé de l'ancien. Origine
             // changée et clé inchangée : la clé est oubliée, l'utilisateur la saisit à nouveau.
             const originOf = (u) => { try { return new URL(String(u || '').trim()).origin; } catch { return ''; } };
             const prev = state.immichConfig || {};
@@ -9199,7 +9353,7 @@ function applyAdminViewFlag() {
     document.documentElement.dataset.kaonaAdmin = isAdminView() ? '1' : '0';
 }
 
-/** Vérification de fond : au lancement, puis toutes les 6 heures ; elle n'allume que l'icône. */
+/** Vérification de fond : au lancement puis toutes les 6 heures ; elle n'allume que l'icône. */
 async function backgroundUpdateCheck() {
     if (state.platform?.kind !== 'tauri' || isStoreManagedPlatform(state)) return;
     const res = await fetchFrameUpdate({
@@ -9373,6 +9527,8 @@ async function handleOpenSettingsModal() {
     const initialWindowBehavior = state.platform?.getWindowBehavior ? await state.platform.getWindowBehavior() : null;
     openSettingsModal({
         state,
+        onAppearanceChange: (next) => setShellAppearance(next),
+        onAccentChange: (next) => setAccent(next),
         platform: state.platform,
         initialLaunchAtStartup,
         initialWindowBehavior,
@@ -9450,7 +9606,7 @@ async function handleOpenSettingsModal() {
             renderApp();
         },
         onOpenBugReport: handleOpenBugReportModal,
-        onOpenShortcuts: openKeyboardShortcutsModal,
+        onOpenShortcuts: openShortcutsSettings,
         onOpenImmichModal: handleOpenImmichBridgeModal,
         onOpenKaonaIdModal: handleOpenKaonaIdModal,
         onRestoreSamplePhotos: handleRestoreSamplePhotos,
@@ -9463,9 +9619,100 @@ async function handleOpenSettingsModal() {
     });
 }
 
+/**
+ * Barre latérale de la coque : catalogue, dossiers et collections, présents dans Bibliothèque,
+ * Développement et Tirage. Les éléments portent les mêmes attributs que l'ancien panneau gauche.
+ */
+function bindShellNavEvents(root) {
+    root.querySelectorAll('[data-nav-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => toggleNavSection(btn.closest('.k-nav__title')?.dataset.navKey || ''));
+    });
+    root.querySelectorAll('[data-smart-filter]').forEach((el) => {
+        el.addEventListener('click', () => {
+            state.smartFilter = el.dataset.smartFilter;
+            state.activeFolder = null;
+            state.activeCollectionId = null;
+            renderApp();
+        });
+    });
+    root.querySelectorAll('[data-folder-path]').forEach((el) => {
+        el.addEventListener('click', () => {
+            state.activeFolder = state.activeFolder === el.dataset.folderPath ? null : el.dataset.folderPath;
+            state.smartFilter = 'all';
+            state.activeCollectionId = null;
+            renderApp();
+        });
+    });
+    root.querySelectorAll('[data-mount-system-folder]').forEach((el) => {
+        el.addEventListener('click', async () => {
+            const targetPath = el.dataset.mountSystemFolder;
+            if (!targetPath) return;
+            await importScannedPaths([targetPath]);
+            state.detectedSystemFolders = (await state.platform.detectDefaultPhotoFolders?.()) || [];
+            state.recentPsdPaths = (await state.platform.listRecentPsdFiles?.()) || state.recentPsdPaths;
+            renderApp();
+        });
+    });
+    root.querySelectorAll('[data-collection-id]').forEach((el) => {
+        el.addEventListener('click', () => {
+            const colId = el.dataset.collectionId;
+            state.activeCollectionId = state.activeCollectionId === colId ? null : colId;
+            state.activeFolder = null;
+            state.smartFilter = 'all';
+            renderApp();
+        });
+    });
+    document.getElementById('lib-import-review-btn')?.addEventListener('click', () => {
+        handleOpenPreImportReview();
+    });
+    document.getElementById('lib-smart-album-builder-btn')?.addEventListener('click', () => {
+        handleOpenSmartAlbumsAndKeywords('smart');
+    });
+    document.getElementById('lib-keywords-painter-btn')?.addEventListener('click', () => {
+        handleOpenSmartAlbumsAndKeywords('keywords');
+    });
+    root.querySelectorAll('[data-set-target-col]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.targetCollectionId = btn.dataset.setTargetCol;
+            const col = state.collections.find((c) => c.id === state.targetCollectionId);
+            showToast(`🎯 Collection Cible définie sur « ${col?.name || 'Collection'} » (touche B)`);
+            renderApp();
+        });
+    });
+    document.getElementById('lib-new-collection-btn')?.addEventListener('click', () => {
+        openCreateCollectionModal({
+            onCreate: async ({ name, includeSelected }) => {
+                const id = 'col-' + Date.now();
+                await state.db.collections.create({ id, name });
+                if (includeSelected) {
+                    const pids = getTargetPhotosForBatchAction().map((p) => p.id);
+                    await state.db.collections.addPhotos(id, pids);
+                }
+                state.collections = await state.db.collections.list();
+                showToast(`Collection « ${name} » créée`);
+                renderApp();
+            },
+        });
+    });
+    document.getElementById('lib-import-files-btn')?.addEventListener('click', () => importWithFlight('files', 'lib-import-files-btn'));
+    document.getElementById('lib-import-folder-btn')?.addEventListener('click', () => importWithFlight('folder', 'lib-import-folder-btn'));
+}
+
 function bindDomEvents() {
     const root = document.getElementById('app') || document.getElementById('darkroom-app');
     if (!root) return;
+
+    bindShellNavEvents(root);
+    document.getElementById('shell-fold-btn')?.addEventListener('click', () => toggleShellRail());
+    document.getElementById('nav-bug-report-btn')?.addEventListener('click', handleOpenBugReportModal);
+    root.querySelectorAll('[data-details-rating]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const photo = getActivePhoto();
+            const n = Number(btn.dataset.detailsRating) || 0;
+            await setRatingOnSelection(photo && Number(photo.rating) === n ? 0 : n);
+        });
+    });
 
     root.querySelectorAll('[data-action="switch-module"]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -9511,7 +9758,7 @@ function bindDomEvents() {
     if (state.assistantsMenuOpen) {
         setTimeout(() => {
             const closeMenuOnce = (ev) => {
-                if (!ev.target?.closest?.('.assistants-menu-wrap')) {
+                if (!ev.target?.closest?.('.assistants-menu-wrap, .k-overlay__slot--assistants')) {
                     state.assistantsMenuOpen = false;
                     renderApp();
                 }
@@ -9536,7 +9783,7 @@ function bindDomEvents() {
             if (act === 'profile') handleOpenKaonaIdModal();
             else if (act === 'settings') handleOpenSettingsModal();
             else if (act === 'updates') handleOpenUpdates();
-            else if (act === 'shortcuts') openKeyboardShortcutsModal();
+            else if (act === 'shortcuts') openShortcutsSettings();
             else if (act === 'bug') handleOpenBugReportModal();
             else if (act === 'signout') handleKaonaSignOutFromMenu();
         });
@@ -9544,7 +9791,7 @@ function bindDomEvents() {
     if (state.avatarMenuOpen) {
         setTimeout(() => {
             const closeAvatarMenu = (ev) => {
-                if (!ev.target?.closest?.('.k-avatar-menu-wrap')) {
+                if (!ev.target?.closest?.('.k-avatar-menu-wrap, .k-overlay__slot--avatar')) {
                     state.avatarMenuOpen = false;
                     renderApp();
                 }
@@ -9642,7 +9889,7 @@ function bindDomEvents() {
         document.__kaonaUnifiedMenuOutsideBound = true;
         document.addEventListener('pointerdown', (e) => {
             if (!state.openUnifiedMenuId) return;
-            if (e.target?.closest?.('.k-unified-menubar')) return;
+            if (e.target?.closest?.('.k-unified-menubar, .k-overlay__slot--menu')) return;
             state.openUnifiedMenuId = null;
             renderApp();
         });
@@ -9660,17 +9907,17 @@ function bindDomEvents() {
         }, { passive: true });
     }
 
-    const topbarEl = root.querySelector('.topbar');
-    if (topbarEl) {
+    // Poignées de fenêtre : le haut du contenu (menus et en-tête, zones vides comprises), la marque de la barre latérale, l'en-tête des détails.
+    root.querySelectorAll('.topbar, .k-stage-head, [data-window-drag]').forEach((topbarEl) => {
         topbarEl.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
-            if (e.target.closest('button, input, select, a, .k-winbtns, .k-facet-switcher, .module-picker, .topbar-actions, .k-unified-menubar')) {
+            if (e.target.closest(WINDOW_DRAG_IGNORE)) {
                 return;
             }
             state.platform?.startWindowDrag?.();
         });
         topbarEl.addEventListener('dblclick', async (e) => {
-            if (e.target.closest('button, input, select, a, .k-winbtns, .k-facet-switcher, .module-picker, .topbar-actions, .k-unified-menubar')) {
+            if (e.target.closest(WINDOW_DRAG_IGNORE)) {
                 return;
             }
             const nextMax = await state.platform?.toggleMaximizeWindow?.();
@@ -9679,7 +9926,7 @@ function bindDomEvents() {
                 renderApp();
             }
         });
-    }
+    });
 
     // Glisser-déposer interactif directement sur les 5 zones de l'Histogramme (Noirs, Ombres, Exposition, Hautes lumières, Blancs)
     const histCanvas = document.getElementById('histogram-canvas');
@@ -9838,8 +10085,6 @@ function bindDomEvents() {
 
     // --- Événements propres au module LIBRARY ---
     if (state.module === 'library') {
-        document.getElementById('lib-import-files-btn')?.addEventListener('click', () => importWithFlight('files', 'lib-import-files-btn'));
-        document.getElementById('lib-import-folder-btn')?.addEventListener('click', () => importWithFlight('folder', 'lib-import-folder-btn'));
         document.getElementById('lib-open-psd-dialog-btn')?.addEventListener('click', handleOpenPsdInStudio);
 
         document.getElementById('lib-toggle-hide-rejected-btn')?.addEventListener('click', () => {
@@ -9872,34 +10117,8 @@ function bindDomEvents() {
             if (p) openPsdCatalogPhotoInStudio(p);
         });
 
-        root.querySelectorAll('[data-smart-filter]').forEach((el) => {
-            el.addEventListener('click', () => {
-                state.smartFilter = el.dataset.smartFilter;
-                state.activeFolder = null;
-                state.activeCollectionId = null;
-                renderApp();
-            });
-        });
 
-        root.querySelectorAll('[data-folder-path]').forEach((el) => {
-            el.addEventListener('click', () => {
-                state.activeFolder = state.activeFolder === el.dataset.folderPath ? null : el.dataset.folderPath;
-                state.smartFilter = 'all';
-                state.activeCollectionId = null;
-                renderApp();
-            });
-        });
 
-        root.querySelectorAll('[data-mount-system-folder]').forEach((el) => {
-            el.addEventListener('click', async () => {
-                const targetPath = el.dataset.mountSystemFolder;
-                if (!targetPath) return;
-                await importScannedPaths([targetPath]);
-                state.detectedSystemFolders = (await state.platform.detectDefaultPhotoFolders?.()) || [];
-                state.recentPsdPaths = (await state.platform.listRecentPsdFiles?.()) || state.recentPsdPaths;
-                renderApp();
-            });
-        });
 
         document.getElementById('reveal-in-os-btn')?.addEventListener('click', async () => {
             const photo = getActivePhoto();
@@ -9911,37 +10130,10 @@ function bindDomEvents() {
             }
         });
 
-        root.querySelectorAll('[data-collection-id]').forEach((el) => {
-            el.addEventListener('click', () => {
-                const colId = el.dataset.collectionId;
-                state.activeCollectionId = state.activeCollectionId === colId ? null : colId;
-                state.activeFolder = null;
-                state.smartFilter = 'all';
-                renderApp();
-            });
-        });
 
-        document.getElementById('lib-import-review-btn')?.addEventListener('click', () => {
-            handleOpenPreImportReview();
-        });
-        document.getElementById('lib-smart-album-builder-btn')?.addEventListener('click', () => {
-            handleOpenSmartAlbumsAndKeywords('smart');
-        });
-        document.getElementById('lib-keywords-painter-btn')?.addEventListener('click', () => {
-            handleOpenSmartAlbumsAndKeywords('keywords');
-        });
         document.getElementById('lib-disable-painter-btn')?.addEventListener('click', () => {
             state.gridPainter = { ...(state.gridPainter || {}), enabled: false };
             renderApp();
-        });
-        root.querySelectorAll('[data-set-target-col]').forEach((btn) => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                state.targetCollectionId = btn.dataset.setTargetCol;
-                const col = state.collections.find((c) => c.id === state.targetCollectionId);
-                showToast(`🎯 Collection Cible définie sur « ${col?.name || 'Collection'} » (touche B)`);
-                renderApp();
-            });
         });
 
         const gridScroller = document.getElementById('library-grid-scroller');
@@ -9956,21 +10148,6 @@ function bindDomEvents() {
             }, { passive: true });
         }
 
-        document.getElementById('lib-new-collection-btn')?.addEventListener('click', () => {
-            openCreateCollectionModal({
-                onCreate: async ({ name, includeSelected }) => {
-                    const id = 'col-' + Date.now();
-                    await state.db.collections.create({ id, name });
-                    if (includeSelected) {
-                        const pids = getTargetPhotosForBatchAction().map((p) => p.id);
-                        await state.db.collections.addPhotos(id, pids);
-                    }
-                    state.collections = await state.db.collections.list();
-                    showToast(`Collection « ${name} » créée`);
-                    renderApp();
-                },
-            });
-        });
 
         root.querySelectorAll('[data-lib-view]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -12345,6 +12522,24 @@ function bindNativeContextMenus() {
             return;
         }
 
+        // Onglets, entrées de la barre latérale et boutons d'action : « Ajouter un raccourci… ».
+        const shortcutTarget = shortcutTargetFromElement(target);
+        if (shortcutTarget) {
+            const fr = getCurrentLanguage() === 'fr';
+            const os = state.platform?.os || 'windows';
+            const existing = commandShortcut(shortcutTarget.id, '');
+            openContextMenu({
+                x: e.clientX,
+                y: e.clientY,
+                title: shortcutTarget.label,
+                items: [
+                    { icon: 'keyboard', label: existing ? (fr ? 'Changer le raccourci…' : 'Change shortcut…') : (fr ? 'Ajouter un raccourci…' : 'Add a shortcut…'), shortcut: existing ? formatCombo(existing, os) : '', onClick: () => assignElementShortcut(shortcutTarget) },
+                    ...(existing ? [{ icon: 'trash', label: fr ? 'Retirer le raccourci' : 'Remove shortcut', onClick: () => { setCommandShortcut(shortcutTarget.id, ''); } }] : []),
+                ],
+            });
+            return;
+        }
+
         // --- 1. Facette ATELIER CALQUES ---
         if (state.module === 'layers') {
             const layerRow = target?.closest?.('[data-ps-select-layer]');
@@ -12744,6 +12939,13 @@ function bindGlobalKeyboardShortcuts() {
         }
         if (!document.querySelector('.modal-backdrop') && runCustomCommandShortcut(e)) return;
 
+        // Ctrl B (⌘B) : replier ou déplier la barre latérale de la coque.
+        if (isRailShortcut(e) && !document.querySelector('.modal-backdrop')) {
+            e.preventDefault();
+            toggleShellRail();
+            return;
+        }
+
         // Ctrl+R : basculer les Règles Graduées dans l'Atelier Calques (et bloquer le rechargement WebView2 ailleurs)
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'r') {
             e.preventDefault();
@@ -13089,7 +13291,7 @@ function bindGlobalKeyboardShortcuts() {
 
         if ((e.ctrlKey || e.metaKey) && e.key === '/') {
             e.preventDefault();
-            openKeyboardShortcutsModal();
+            openShortcutsSettings();
             return;
         }
 
@@ -13212,7 +13414,7 @@ function bindGlobalKeyboardShortcuts() {
 
         if (e.key === '?') {
             e.preventDefault();
-            openKeyboardShortcutsModal();
+            openShortcutsSettings();
             return;
         }
 
@@ -13679,7 +13881,7 @@ async function bootstrap() {
     }
 
     ensureStudioProjectsInitialized();
-    // Un trousseau indisponible est signalé, une fois par réglage.
+    // un trousseau indisponible est signalé, une fois par réglage.
     const secretFallbackShown = new Set();
     window.addEventListener('kaona:secret-fallback', (ev) => {
         const key = String(ev?.detail?.key || '');
@@ -13726,11 +13928,24 @@ async function bootstrap() {
     if (Array.isArray(savedWatchedFolders)) {
         state.watchedFolders = savedWatchedFolders;
     }
+    installSmartScrollbars();
+    installAura();
     state.uiTheme = (await state.db.settings.get('kaona:ui_theme', 'aura')) || 'aura';
     document.documentElement.dataset.theme = state.uiTheme;
-    // v3 (relooking Graphite) : l'affiche vivante devient facultative, désactivée par défaut.
+    state.shellRail = (await state.db.settings.get(SHELL_RAIL_SETTING, false)) === true;
+    state.shellWidths = normalizeSplits(await state.db.settings.get(SHELL_SPLITS_SETTING, {}));
+    state.navCollapsed = normalizeCollapsed(await state.db.settings.get(NAV_SECTIONS_SETTING, {}));
+    applySplitWidths(state.shellWidths);
+    state.appearance = normalizeAppearance(await state.db.settings.get(SHELL_APPEARANCE_SETTING, 'dark'));
+    document.documentElement.dataset.appearance = state.appearance;
+    // Fond animé : éteint par défaut ; un ancien réglage allumé est remis à zéro une seule fois.
+    if ((await state.db.settings.get('kaona:animated_bg_reset', false)) !== true) {
+        await state.db.settings.set('kaona:living_cover_v3', false);
+        await state.db.settings.set('kaona:animated_bg_reset', true);
+    }
     const savedLivingCover = await state.db.settings.get('kaona:living_cover_v3', false);
     state.livingCover = savedLivingCover === true;
+    state.accent = applyAccent(await state.db.settings.get(ACCENT_SETTING, null));
     state.reduceMotion = (await state.db.settings.get('kaona:reduce_motion', false)) === true;
     document.documentElement.classList.toggle('kaona-calm', state.reduceMotion);
     // Pont Immich : option avancée, masquée tant qu'elle n'est pas activée dans Paramètres.
@@ -13747,20 +13962,18 @@ async function bootstrap() {
     state.deviceId = savedDeviceId;
 
     const storedBaseUrl = await state.db.settings.get('kaona:base_url', null);
-    state.kaonaBaseUrl = storedBaseUrl === null ? DEFAULT_KAONA_API_URL : storedBaseUrl;
+    state.kaonaBaseUrl = storedBaseUrl === null ? defaultKaonaApiUrl() : storedBaseUrl;
     await installKaonaClient(state.kaonaBaseUrl);
-    // Rôle connu à la dernière session (affichage hors-ligne), revérifié ensuite.
+    // Rôle connu à la dernière session (affichage hors-ligne), revérifié au lancement.
     try { state.previewNonAdmin = localStorage.getItem('kaona:previewNonAdmin') === '1'; } catch { state.previewNonAdmin = false; }
     const savedRole = await state.db.settings.get('kaona:account_role', null);
     const meAtBoot = state.kaonaClient.isSignedIn() ? state.kaonaClient.me() : null;
     state.isKaonaAdmin = Boolean(meAtBoot && savedRole && savedRole.userId === (meAtBoot.id || null) && savedRole.isAdmin === true);
-    Promise.resolve().then(() => refreshKaonaSuiteProfile()).catch(() => {});
-    Promise.resolve().then(() => refreshKaonaRole()).catch(() => {});
-    // Icône « Mise à jour disponible » : vérification de fond au lancement, puis périodique.
-    Promise.resolve().then(() => {
-        backgroundUpdateCheck();
-        setInterval(() => { backgroundUpdateCheck(); }, BACKGROUND_UPDATE_INTERVAL_MS);
-    }).catch(() => {});
+    refreshKaonaSuiteProfile().catch(() => {});
+    refreshKaonaRole().catch(() => {});
+    // Icône « Mise à jour disponible » : vérification de fond, puis périodique.
+    backgroundUpdateCheck();
+    setInterval(() => { backgroundUpdateCheck(); }, BACKGROUND_UPDATE_INTERVAL_MS);
 
     // Précharger les 8 LUTs .cube de Kaona Lens + les LUTs partagées Kaona Suite / Kaona Create
     await Promise.all(BUNDLED_LOOKS.map((l) => ensureLutLoaded(l.id)));
@@ -13980,7 +14193,7 @@ async function bootstrap() {
     await syncActivePhotoImageAndRender();
     if (state.kaonaClient.isSignedIn()) {
         refreshKaonaDevicesAndWorkspace().then(() => renderApp()).catch(() => {});
-        Promise.resolve().then(() => syncPresetsWithKaonaId()).catch(() => {});
+        syncPresetsWithKaonaId().catch(() => {});
     }
 
     if (state.platform?.takePendingOpenFiles) {
@@ -13995,7 +14208,20 @@ async function bootstrap() {
         });
     }
 
-    window.addEventListener('resize', () => requestGpuRender());
+    window.addEventListener('resize', () => {
+        requestGpuRender();
+        clearTimeout(state.__resizeTimer);
+        state.__resizeTimer = setTimeout(async () => {
+            if (!state.platform?.isWindowMaximized) return;
+            const max = Boolean(await state.platform.isWindowMaximized());
+            if (max !== state.winMaximized) {
+                state.winMaximized = max;
+                renderApp();
+            } else {
+                syncRoundWindow();
+            }
+        }, 120);
+    });
 }
 
 bootstrap().catch((err) => {

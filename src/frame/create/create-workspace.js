@@ -28,7 +28,7 @@ import {
 export const CREATE_ENTRY = './create/index.html';
 
 /**
- * Jetons du bac à sable. Le cadre est d'une autre origine que Frame
+ * jetons du bac à sable. Le cadre est d'une autre origine que Frame
  * (`kaona-create`) : `allow-same-origin` lui laisse SA propre origine (stockage des projets,
  * workers, modules), jamais celle de Frame. Sans ce jeton, l'origine opaque n'aurait ni
  * `localStorage` ni IndexedDB, ni workers de module.

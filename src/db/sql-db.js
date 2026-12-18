@@ -45,8 +45,9 @@ function rowToPhoto(r) {
 }
 
 /**
- * Retire le paramètre `apiKey` d'une URL Immich (`file_path`, `preview_path`, `thumb_path`).
- * Toute autre valeur est rendue telle quelle.
+ * Retire le paramètre `apiKey` d'une URL Immich. Avant la 2.3, `immich-sync.js` mettait la clé dans
+ * `originalUrl` et `thumbnailUrl`, que le catalogue a gardées dans `file_path`, `preview_path` et
+ * `thumb_path`. Toute autre valeur est rendue telle quelle.
  */
 export function stripImmichApiKey(url) {
     if (typeof url !== 'string' || !url.includes('?')) return url;

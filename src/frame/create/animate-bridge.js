@@ -1,7 +1,8 @@
-// Pont entre Frame et le studio Animate, qui tourne dans un cadre d'une
+// pont entre Frame et le studio Animate, qui tourne dans un cadre d'une
 // AUTRE origine (`kaona-create://localhost` ou `http://kaona-create.localhost`, voir
 // `src-tauri/src/create_protocol.rs`). Le studio ne lit ni la page de Frame ni ses objets, et ses
-// appels IPC n'aboutissent pas (voir `create_protocol.rs`). Tout passe par ce pont :
+// appels IPC n'aboutissent pas (sous Windows il a pourtant son propre `__TAURI_INTERNALS__` : voir
+// `create_protocol.rs`). Tout passe par ce pont :
 //
 // 1. Le studio envoie `hello` à `window.parent` (seul message accepté sur `window`), une fois.
 // 2. Frame vérifie `event.source` (le cadre du studio) et `event.origin` (l'origine attendue), puis

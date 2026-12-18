@@ -12,6 +12,7 @@ mod raw_sensor;
 mod roots;
 mod scan;
 mod secret_store;
+mod services;
 mod watch;
 mod window_behavior;
 mod window_places;

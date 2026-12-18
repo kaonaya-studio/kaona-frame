@@ -27,19 +27,22 @@ pub const DENIED_PREFIX: &str = "KAONA_ACCESS_DENIED";
 /// Préfixe d'erreur pour un chemin qui ne sera jamais accordé (aucune confirmation proposée).
 pub const FORBIDDEN_PREFIX: &str = "KAONA_ACCESS_FORBIDDEN";
 
-/// Origines réseau toujours autorisées (doivent correspondre à `capabilities/main.json`).
-pub const BUILTIN_ORIGINS: [&str; 2] = ["https://kaona-api.lucasmoreau.fr", "https://os.lucasmoreau.fr"];
-
-/// kaona-api lancé en local (`npm run dev` de kaona-api, port 8788). Ces
-/// origines sont absentes de la capability de production ; elles sont ajoutées à l'exécution dans
+/// kaona-api lancé en local (`npm run dev` de kaona-api, port 8788). ces
+/// origines ne sont plus dans la capability de production ; elles sont ajoutées à l'exécution dans
 /// les builds de développement seulement (`cfg!(debug_assertions)`). Dans une version publiée, une
 /// adresse Kaona ID personnalisée en `localhost:8788` passe par la confirmation native, comme
 /// n'importe quel autre serveur.
 pub const DEV_ORIGINS: [&str; 2] = ["http://localhost:8788", "http://127.0.0.1:8788"];
 
-/// Origine autorisée sans confirmation : les hôtes Kaona, et en développement le kaona-api local.
+/// Origine autorisée sans confirmation : les hôtes Kaona configurés au build (`services.rs`, les mêmes
+/// que ceux de la capacité générée par `build.rs`), et en développement le kaona-api local.
 pub fn builtin_origin(origin: &str, dev_build: bool) -> bool {
-    BUILTIN_ORIGINS.contains(&origin) || (dev_build && DEV_ORIGINS.contains(&origin))
+    builtin_origin_in(origin, &crate::services::builtin_origins(), dev_build)
+}
+
+/// Même règle sur une liste d'origines donnée : une liste vide n'autorise aucun hôte Kaona.
+fn builtin_origin_in(origin: &str, configured: &[&str], dev_build: bool) -> bool {
+    configured.contains(&origin) || (dev_build && DEV_ORIGINS.contains(&origin))
 }
 
 /// Extensions refusées en écriture, même sous une racine autorisée : un fichier de ce type
@@ -50,7 +53,7 @@ const EXECUTABLE_EXTENSIONS: &[&str] = &[
     "reg", "inf", "jar", "py", "pyw", "app", "command", "tool", "sh", "bash", "zsh", "fish", "csh",
     "desktop", "appimage", "run", "bin", "elf", "so", "dylib", "kext", "pkg", "dmg", "plist",
     "scf", "library-ms", "settingcontent-ms", "website", "application", "gadget", "workflow",
-    // Aide compilée, console MMC, ClickOnce, complément Excel, composants
+    // aide compilée, console MMC, ClickOnce, complément Excel, composants
     // de script, recherches et connecteurs Windows, pack de diagnostic, PowerShell, Java Web Start,
     // XBAP, VBScript et Windows Script.
     "chm", "msc", "appref-ms", "xll", "wsc", "sct", "search-ms", "searchconnector-ms", "diagcab",
@@ -377,7 +380,7 @@ pub fn normalize_origin(raw: &str) -> Option<String> {
     Some(origin)
 }
 
-/// La clé API Immich ne part qu'en HTTPS, ou en HTTP vers un serveur du réseau
+/// la clé API Immich ne part qu'en HTTPS, ou en HTTP vers un serveur du réseau
 /// local (localhost, `.local`, `.lan`, `.home.arpa`, nom sans point, IP privée, de bouclage ou
 /// lien-local). Même règle que `immichKeyTransportOk` dans `src/services/immich-sync.js`.
 pub fn immich_key_transport_ok(base_url: &str) -> bool {
@@ -619,9 +622,9 @@ impl AllowedRoots {
         self.add(app, path, false, write, origin, false)
     }
 
-    /// Fichier ou dossier transmis par le système au lancement (`open_files.rs`).
-    /// Un fichier reste accordé (association de fichiers) ; un dossier ne l'est
-    /// que pour la session, car n'importe quel processus du compte peut lancer l'app avec un
+    /// Fichier ou dossier transmis par le système au lancement (`open_files.rs`). 
+    /// Un fichier reste accordé comme avant (association de fichiers) ; un dossier ne l'est
+    /// plus que pour la session, car n'importe quel processus du compte peut lancer l'app avec un
     /// argument. Au lancement suivant, le dossier repasse par une confirmation.
     pub fn grant_open_with<R: Runtime>(&self, app: &AppHandle<R>, path: &Path) -> Option<PathBuf> {
         if path.is_dir() {
@@ -901,7 +904,7 @@ pub fn path_access_prompt(dir: &Path, write: bool) -> String {
     )
 }
 
-/// Texte de la confirmation réseau. Quand une clé d'API part avec la
+/// Texte de la confirmation réseau. quand une clé d'API part avec la
 /// requête, le texte le dit, et dit si elle partira en clair (HTTP).
 pub fn network_origin_prompt(origin: &str, sends_key: bool) -> String {
     let mut text = format!(
@@ -942,7 +945,7 @@ pub async fn request_path_access<R: Runtime>(app: AppHandle<R>, path: String, wr
         }
         let ok = confirm(&app, "Accès à un dossier", path_access_prompt(&grant, write));
         if ok {
-            // Seulement le mode demandé. Une lecture n'ouvre plus l'écriture ;
+            // seulement le mode demandé. Une lecture n'ouvre plus l'écriture ;
             // une écriture plus tard redemandera, avec un texte qui le dit.
             roots.grant_dir(&app, &grant, write, "user-confirmed");
         } else {
@@ -1037,7 +1040,7 @@ fn immich_status_from(configured: bool, keychain: &Result<Option<String>, String
     }
 }
 
-/// Enregistre l'adresse du serveur Immich (origine confirmée au besoin) et
+/// Enregistre l'adresse du serveur Immich (origine confirmée au besoin) et, désormais,
 /// la clé elle-même : Rust la range dans le trousseau et l'interface ne la relit jamais.
 /// Seule l'adresse est écrite sur disque ; la clé n'est gardée en mémoire que comme repli quand le
 /// trousseau est indisponible.
@@ -1111,7 +1114,7 @@ pub async fn clear_immich_credentials<R: Runtime>(app: AppHandle<R>) -> Result<(
         .map_err(|e| e.to_string())?
 }
 
-/// Appels à l'API Immich faits par Rust : la clé reste côté Rust, hors de la webview. Seuls les
+/// Appels à l'API Immich faits par Rust : la clé ne passe plus par la webview. Seuls les
 /// chemins dont l'interface a besoin sont acceptés (ping, albums, recherche par métadonnées).
 pub fn immich_api_path_ok(method: &str, path: &str) -> bool {
     let id_ok = |id: &str| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
@@ -1302,9 +1305,10 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::Win
 // Protocole `immich:` (aperçus servis par Rust, clé API jamais dans une URL)
 // ---------------------------------------------------------------------------
 
-/// Retire du fichier des accès les entrées implicites (PSD récents du Bureau et des Documents,
-/// dossiers passés en argument) : les PSD récents sont accordés pour la session à chaque
-/// liste, les dossiers passent par une confirmation. Renvoie vrai si le fichier doit être réécrit.
+/// les versions précédentes persistaient en écriture, sans geste de
+/// l'utilisateur, les PSD récents du Bureau et des Documents, et les dossiers passés en argument.
+/// Ces entrées sont retirées au chargement : les PSD récents sont accordés pour la session à chaque
+/// liste, les dossiers repassent par une confirmation. Renvoie vrai si le fichier doit être réécrit.
 pub fn purge_implicit_grants(roots: &mut Vec<RootEntry>) -> bool {
     let before = roots.len();
     roots.retain(|r| !(r.origin == "recent-psd" || (r.origin == "open-with" && r.dir)));
@@ -1667,25 +1671,25 @@ mod tests {
 
     #[test]
     fn unc_paths_are_matched_lexically_under_a_share_chosen_natively() {
-        let share = RootEntry { path: PathBuf::from(r"\\host.invalid\Photos"), dir: true, write: true, origin: "dialog".into() };
+        let share = RootEntry { path: PathBuf::from(r"\\serveur.invalid\Photos"), dir: true, write: true, origin: "dialog".into() };
         let parts: [&[RootEntry]; 1] = [std::slice::from_ref(&share)];
-        assert!(unc_under_roots(r"\\host.invalid\Photos\2026\a.dng", &parts));
-        assert!(unc_under_roots("//HOST.invalid/photos/2026/a.dng", &parts));
-        assert!(unc_under_roots(r"\\?\UNC\host.invalid\Photos\a.dng", &parts));
+        assert!(unc_under_roots(r"\\serveur.invalid\Photos\2026\a.dng", &parts));
+        assert!(unc_under_roots("//SERVEUR.invalid/photos/2026/a.dng", &parts));
+        assert!(unc_under_roots(r"\\?\UNC\serveur.invalid\Photos\a.dng", &parts));
         // Autre serveur, autre partage, préfixe trompeur, remontée : refusés.
         assert!(!unc_under_roots(r"\\attaquant.invalid\Photos\a.dng", &parts));
-        assert!(!unc_under_roots(r"\\host.invalid\Photos2\a.dng", &parts));
-        assert!(!unc_under_roots(r"\\host.invalid\Photos\..\..\attaquant.invalid\x", &parts));
-        assert!(!unc_under_roots(r"\\host.invalid\Photos\\a.dng", &parts));
-        assert!(!unc_under_roots(r"\\host.invalid@SSL\Photos\a.dng", &parts));
-        // Lecteur réseau mappé : sa forme canonique est `\\192.0.2.10\partage`, adresse IP comprise.
-        let mapped = RootEntry { path: PathBuf::from(r"\\192.0.2.10\partage"), dir: true, write: true, origin: "dialog".into() };
-        let mapped_parts: [&[RootEntry]; 1] = [std::slice::from_ref(&mapped)];
-        assert!(unc_under_roots(r"\\192.0.2.10\partage\media\a.dng", &mapped_parts));
-        assert!(!unc_under_roots(r"\\192.0.2.11\partage\media\a.dng", &mapped_parts));
+        assert!(!unc_under_roots(r"\\serveur.invalid\Photos2\a.dng", &parts));
+        assert!(!unc_under_roots(r"\\serveur.invalid\Photos\..\..\attaquant.invalid\x", &parts));
+        assert!(!unc_under_roots(r"\\serveur.invalid\Photos\\a.dng", &parts));
+        assert!(!unc_under_roots(r"\\serveur.invalid@SSL\Photos\a.dng", &parts));
+        // Lecteur mappé (`Z:`) : sa forme canonique est `\\192.0.2.22\data`, adresse IP comprise.
+        let nas = RootEntry { path: PathBuf::from(r"\\192.0.2.22\data"), dir: true, write: true, origin: "dialog".into() };
+        let nas_parts: [&[RootEntry]; 1] = [std::slice::from_ref(&nas)];
+        assert!(unc_under_roots(r"\\192.0.2.22\data\media\a.dng", &nas_parts));
+        assert!(!unc_under_roots(r"\\192.0.2.23\data\media\a.dng", &nas_parts));
         // Un partage n'est jamais couvert par une racine locale.
         let local = RootEntry { path: PathBuf::from(r"C:\Photos"), dir: true, write: true, origin: "dialog".into() };
-        assert!(!unc_under_roots(r"\\host.invalid\Photos\a.dng", &[std::slice::from_ref(&local)]));
+        assert!(!unc_under_roots(r"\\serveur.invalid\Photos\a.dng", &[std::slice::from_ref(&local)]));
     }
 
     #[test]
@@ -1739,9 +1743,9 @@ mod tests {
     }
 
     #[test]
-    fn immich_key_only_over_https_or_local() {
+    fn audit_p2_1_immich_key_only_over_https_or_local() {
         for ok in ["https://photos.example.com", "http://localhost:2283", "http://immich.local", "http://nas",
-            "http://169.254.1.10:2283", "http://169.254.1.2", "http://127.0.0.1", "http://[::1]:2283", "http://nas.home.arpa"] {
+            "http://10.0.0.2:2283", "http://10.0.0.2", "http://127.0.0.1", "http://[::1]:2283", "http://nas.home.arpa"] {
             assert!(immich_key_transport_ok(ok), "{ok}");
         }
         for bad in ["http://photos.example.com", "http://8.8.8.8", "http://[2001:db8::1]", "ftp://nas", "pas une url"] {
@@ -1761,7 +1765,7 @@ mod tests {
     }
 
     #[test]
-    fn more_executables_and_system_files() {
+    fn audit_p2_16_more_executables_and_system_files() {
         let t = TempTree::new("exe2");
         let roots = vec![root(&t.0, true)];
         for name in ["aide.chm", "console.msc", "app.appref-ms", "x.xll", "s.sct", "c.wsc", "q.search-ms",
@@ -1778,34 +1782,36 @@ mod tests {
     }
 
     #[test]
-    fn dev_origins_only_in_dev_builds() {
-        for o in BUILTIN_ORIGINS {
-            assert!(o.starts_with("https://"), "{o}");
-            assert!(builtin_origin(o, false) && builtin_origin(o, true));
+    fn audit_p2_5_dev_origins_only_in_dev_builds() {
+        let configured = ["https://api.example.com", "https://os.example.com"];
+        for o in configured {
+            assert!(builtin_origin_in(o, &configured, false) && builtin_origin_in(o, &configured, true));
+            // Sans configuration : rien n'est autorisé d'office.
+            assert!(!builtin_origin_in(o, &[], false) && !builtin_origin_in(o, &[], true), "{o} autorisé sans configuration");
         }
         for o in DEV_ORIGINS {
-            assert!(!builtin_origin(o, false), "{o} autorisé sans confirmation dans une version publiée");
-            assert!(builtin_origin(o, true));
+            assert!(!builtin_origin_in(o, &configured, false), "{o} autorisé sans confirmation dans une version publiée");
+            assert!(builtin_origin_in(o, &configured, true));
         }
-        assert!(!builtin_origin("http://localhost:1425", true));
-        // La capability de production ne contient plus le kaona-api local.
+        assert!(!builtin_origin_in("http://localhost:1425", &configured, true));
+        // La capability de production ne contient plus le kaona-api local, ni aucun hôte distant.
         let caps = include_str!("../capabilities/main.json");
-        assert!(!caps.contains("8788"));
+        assert!(!caps.contains("8788") && !caps.contains("https://"));
     }
 
     #[test]
-    fn prompt_names_the_key() {
+    fn audit_p2_1_prompt_names_the_key() {
         let plain = network_origin_prompt("https://photos.example.com", false);
         assert!(!plain.contains("clé"));
         let with_key = network_origin_prompt("https://photos.example.com", true);
         assert!(with_key.contains("clé d'API Immich sera envoyée"));
         assert!(!with_key.contains("pas chiffrée"));
-        let lan = network_origin_prompt("http://169.254.1.10:2283", true);
+        let lan = network_origin_prompt("http://10.0.0.2:2283", true);
         assert!(lan.contains("clé d'API Immich") && lan.contains("pas chiffrée (HTTP)"));
     }
 
     #[test]
-    fn key_follows_the_origin() {
+    fn audit_p2_7_key_follows_the_origin() {
         let a = "https://immich.example.com";
         assert_eq!(immich_key_update(Some(a), a, "  nouvelle  "), ImmichKeyUpdate::Set("nouvelle".into()));
         assert_eq!(immich_key_update(Some(a), a, ""), ImmichKeyUpdate::Keep, "même serveur, champ vide");
@@ -1832,14 +1838,14 @@ mod tests {
     }
 
     #[test]
-    fn prompt_says_read_or_write() {
+    fn audit_p2_9_prompt_says_read_or_write() {
         let p = Path::new("/photos/2024");
         assert!(path_access_prompt(p, false).contains("sans les modifier"));
         assert!(path_access_prompt(p, true).contains("lire et modifier"));
     }
 
     #[test]
-    fn implicit_grants_are_purged() {
+    fn audit_p2_14_implicit_grants_are_purged() {
         let mk = |p: &str, dir: bool, origin: &str| RootEntry { path: PathBuf::from(p), dir, write: true, origin: origin.into() };
         let mut list = vec![
             mk("/d/Bureau/a.psd", false, "recent-psd"),

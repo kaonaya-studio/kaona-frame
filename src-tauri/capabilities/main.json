@@ -18,28 +18,6 @@
     "core:window:allow-unminimize",
     "core:window:allow-set-focus",
     "core:window:allow-start-dragging",
-    {
-      "identifier": "opener:allow-open-url",
-      "allow": [
-        {
-          "url": "https://kaona-api.lucasmoreau.fr/*"
-        },
-        {
-          "url": "https://kaona.lucasmoreau.fr/id/approve*"
-        }
-      ]
-    },
-    {
-      "identifier": "http:default",
-      "allow": [
-        {
-          "url": "https://kaona-api.lucasmoreau.fr/*"
-        },
-        {
-          "url": "https://os.lucasmoreau.fr/*"
-        }
-      ]
-    },
     "allow-platform-info",
     "allow-get-system-locale",
     "allow-window-minimize",
@@ -47,6 +25,7 @@
     "allow-window-is-maximized",
     "allow-window-close",
     "allow-window-start-dragging",
+    "core:window:allow-start-resize-dragging",
     "allow-get-launch-at-startup",
     "allow-set-launch-at-startup",
     "allow-get-window-behavior",

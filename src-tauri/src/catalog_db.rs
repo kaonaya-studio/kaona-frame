@@ -1,7 +1,9 @@
 //! Accès SQL du frontend au catalogue.
 //!
 //! Le plugin SQL reste chargé pour les migrations et le préchargement, mais aucune de ses commandes
-//! n'est exposée. À la place, deux commandes travaillent sur le seul fichier du catalogue, avec `SQLITE_LIMIT_ATTACHED = 0`.
+//! n'est exposée : `load` ouvrait ou créait une base à n'importe quel chemin absolu, et `execute`
+//! permettait `ATTACH` / `VACUUM INTO`, donc l'écriture d'un fichier n'importe où.
+//! Ces deux commandes travaillent sur le seul fichier du catalogue, avec `SQLITE_LIMIT_ATTACHED = 0`.
 
 use serde::Serialize;
 use serde_json::{Map, Value as JsonValue};
